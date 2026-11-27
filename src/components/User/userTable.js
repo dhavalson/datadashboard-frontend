@@ -130,7 +130,7 @@ const UserTable = ({ data = [], columns = [] }) => {
               const key = col.key ? col.key.toLowerCase() : '';
               const isNameCol = key === 'name';
               const isRoleCol = key === 'role';
-              const isDesignationCol = Key === 'designation';
+              const isDesignationCol = key === 'designation';
               const isZoneCol = key === 'zone';
 
               return (

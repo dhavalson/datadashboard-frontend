@@ -49,6 +49,7 @@ const mapExcelRowToDbFields = (row) => {
     email: row['Email'] || row['email'] || null,
     password: row['Password'] || row['password'] || 'DefaultPassword123!', // fallback if not supplied
     role: row['Role'] || row['role'] || 'user',
+    designation: row['Designation'] || row['designation'] || 'user',
     zone: row['Zone'] || row['zone'] || null,
     territory: row['Territory'] || row['territory'] || null,
     distributor_code:row['distributor_code'] || null,
@@ -169,6 +170,7 @@ const UserMaster = () => {
     { key: 'name', label: 'Name' },
     { key: 'email', label: 'Email' },
     { key: 'role', label: 'Role' },
+    { key: 'designation', label: 'Designation' },
     { key: 'zone', label: 'Zone' },
     { key: 'territory', label: 'Territory' },
     {key: 'distributor_code', label:'Distributor Code'},
