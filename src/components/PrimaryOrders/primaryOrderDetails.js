@@ -372,7 +372,7 @@ const PrimaryOrderDetails = () => {
         <div>
           <h2 style={{ margin: 0, fontSize: '22px', color: '#1e293b' }}>Primary Order Details</h2>
           <p style={{ margin: '2px 0 0 0', color: '#64748b', fontSize: '13px' }}>
-            Showing summary records of all primary orders
+            Showing detail records of primary orders
           </p>
         </div>
 

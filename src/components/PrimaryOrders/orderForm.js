@@ -19,6 +19,8 @@ export default function OrderForm({
   const [quantities, setQuantities] = useState({});
   const [isSaving, setIsSaving] = useState(false);
   const [isHovered, setIsHovered] = useState(false); // 👈 State for hover effect
+  const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+  const [popupMessage, setPopupMessage] = useState(null)
 
   const [filters, setFilters] = useState({ primary_category: '', secondary_category: '', display_category: '', standard_unit: '' });
 
@@ -32,6 +34,17 @@ export default function OrderForm({
   useEffect(() => {
     dispatch(fetchNextSequence());
   }, [dispatch]);
+
+  useEffect(() => {
+    if (!showSuccessPopup) return;
+
+    const timer = setTimeout(() => {
+      setShowSuccessPopup(false);
+
+    }, 2500); // disappears after 2.5 seconds
+
+    return () => clearTimeout(timer);
+  }, [showSuccessPopup]);
 
   const orderNumber = useMemo(() => {
     return `XYPO/26-27/${paddedCounter || String(orderCounter).padStart(5, '0')}`;
@@ -416,7 +429,9 @@ export default function OrderForm({
 
       if (response.data.success) {
         runExcelExportEngine(payload);
-        alert(`Success: ${response.data.message || 'Order saved successfully!'}`);
+        // alert(`Success: ${response.data.message || 'Order saved successfully!'}`);
+        setShowSuccessPopup(true)
+        setPopupMessage("Order placed successfully !!")
 
         // Fetch the fresh sequence counter from the backend instead of guessing locally
         await dispatch(fetchNextSequence());
@@ -448,85 +463,80 @@ export default function OrderForm({
 
   return (
     <div style={{ ...styles.outerWrapper, position: 'relative' }}>
-      <div
-        style={{
-          ...styles.cardContainer,
-          opacity: isSaving ? 0.65 : 1,
-          pointerEvents: isSaving ? 'none' : 'auto',
-          userSelect: isSaving ? 'none' : 'auto',
-          transition: 'opacity 0.2s ease',
-        }}
-        aria-busy={isSaving}
-      >
-        {/* DISTRIBUTOR METADATA HEADER GRID */}
-        <div style={styles.headerGrid}>
-          <div style={styles.headerColLeft}>
-            <label style={{ fontWeight: 900, fontSize: '14px', color: '#1f2937' }}>
-              Distributor Name:
-            </label>
-            <select
-              style={styles.distributorSelect}
-              disabled={isSaving}
-              value={selectedDistributor?.distributor_name || ''}
-              onChange={(e) =>
-                setSelectedDistributor(
-                  DISTRIBUTORS.find((d) => d.distributor_name === e.target.value)
-                )
-              }
-            >
-              <option value="" disabled>Select Distributor</option>
-              {DISTRIBUTORS.map((d) => (
-                <option key={d.id || d.distributor_code} value={d.distributor_name}>
-                  {d.distributor_name}
-                </option>
-              ))}
-            </select>
-            <div style={styles.metaInnerGrid}>
-              <div style={{ ...styles.metaCellBorder, gridColumn: 'span 2', fontWeight: 'bold', color: '#1f2937' }}>
-                GST Number:
-              </div>
-              <div style={{ ...styles.metaCellBorder, gridColumn: 'span 4', letterSpacing: '0.05em' }}>
-                {selectedDistributor?.gst_no || '-'}
-              </div>
-              <div style={{ ...styles.metaCellBorder, gridColumn: 'span 2', fontWeight: 'bold', color: '#1f2937' }}>
-                Territory:
-              </div>
-              <div style={{ ...styles.metaCellBorder, gridColumn: 'span 4', letterSpacing: '0.05em' }}>
-                {selectedDistributor?.territory || '-'}
-              </div>
-            </div>
-          </div>
-          <div style={styles.headerColRight}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', textAlign: 'center', fontWeight: 500, fontSize: '18px' }}>
-              <div style={{ borderRight: '1px solid #9ca3af', borderBottom: '1px solid #9ca3af', padding: '6px 0', backgroundColor: '#F9E2CE' }}>
-                Order Date:
-              </div>
-              <div style={{ borderBottom: '1px solid #9ca3af', padding: '6px 0', backgroundColor: '#F9E2CE', fontWeight: 'bold' }}>
-                {todayDate}
-              </div>
-              <div style={{ borderRight: '1px solid #9ca3af', borderBottom: '1px solid #9ca3af', padding: '6px 0', backgroundColor: '#F9E2CE' }}>
-                Order Number:
-              </div>
-              <div style={{ borderBottom: '1px solid #9ca3af', padding: '6px 0', backgroundColor: '#F9E2CE', fontWeight: 'bold', letterSpacing: '0.025em' }}>
-                {sequenceLoading ? 'Loading sequence...' : orderNumber}
-              </div>
-            </div>
-          </div>
+  <div
+    style={{
+      ...styles.cardContainer,
+      opacity: isSaving ? 0.65 : 1,
+      pointerEvents: isSaving ? 'none' : 'auto',
+      userSelect: isSaving ? 'none' : 'auto',
+    }}
+    aria-busy={isSaving}
+  >
+    {/* COMPACT DISTRIBUTOR & ORDER HEADER */}
+    <div style={styles.headerGrid}>
+      {/* Left Card: Row 1 = Distributor Name + Select; Row 2 = GST Number + Territory */}
+      <div style={styles.headerColLeft}>
+        <div style={styles.distributorRow}>
+          <label style={styles.distributorLabel}>Distributor Name:</label>
+          <select
+            style={styles.distributorSelect}
+            disabled={isSaving}
+            value={selectedDistributor?.distributor_name || ''}
+            onChange={(e) =>
+              setSelectedDistributor(
+                DISTRIBUTORS.find((d) => d.distributor_name === e.target.value) || null
+              )
+            }
+          >
+            <option value="" disabled>Select Distributor</option>
+            {DISTRIBUTORS.map((d) => (
+              <option key={d.id || d.distributor_code} value={d.distributor_name}>
+                {d.distributor_name}
+              </option>
+            ))}
+          </select>
         </div>
 
-        {/* METRICS SUMMARY DISPLAY STRIP */}
-        <div style={styles.summaryStrip}>
-          <div style={styles.badgeBlack}>
-            <span>Order Qty (Box):</span>
-            <span style={{ color: '#facc15', fontWeight: 900 }}>{grandTotalQty.toFixed(2)}</span>
+        <div style={styles.metaSingleRow}>
+          <div style={styles.metaPair}>
+            <span style={styles.metaLabel}>GST Number:</span>
+            <span style={styles.metaValue}>{selectedDistributor?.gst_no || '-'}</span>
           </div>
-          <div style={styles.badgeSlate}>
-            <span>Order Amount:</span>
-            <span style={{ color: '#34d399', fontWeight: 900 }}>
-              ₹ {grandTotalAmount.toLocaleString('en-IN', { minimumFractionDigits: 1 })}
-            </span>
+          <div style={styles.metaPairLast}>
+            <span style={styles.metaLabel}>Territory:</span>
+            <span style={styles.metaValue}>{selectedDistributor?.territory || '-'}</span>
           </div>
         </div>
+      </div>
+
+      {/* Right Card: Order Date & Order Number (2 rows matching left card height) */}
+      <div style={styles.headerColRight}>
+        <div style={styles.orderMetaRow}>
+          <div style={styles.orderMetaLabel}>Order Date:</div>
+          <div style={styles.orderMetaValue}>{todayDate}</div>
+        </div>
+        <div style={styles.orderMetaRowLast}>
+          <div style={styles.orderMetaLabel}>Order Number:</div>
+          <div style={styles.orderMetaValue}>
+            {sequenceLoading ? 'Loading sequence...' : orderNumber}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {/* METRICS SUMMARY DISPLAY STRIP */}
+    <div style={styles.summaryStrip}>
+      <div style={styles.badgeBlack}>
+        <span>Order Qty (Box):</span>
+        <span style={{ color: '#facc15', fontWeight: 900 }}>{grandTotalQty.toFixed(2)}</span>
+      </div>
+      <div style={styles.badgeSlate}>
+        <span>Order Amount:</span>
+        <span style={{ color: '#34d399', fontWeight: 900 }}>
+          ₹ {grandTotalAmount.toLocaleString('en-IN', { minimumFractionDigits: 1 })}
+        </span>
+      </div>
+    </div>
 
         {/* PRIMARY INVENTORY ENTRY GRID */}
         <div style={styles.tableWrapper}>
@@ -607,14 +617,14 @@ export default function OrderForm({
                   const rQty = getRowTotalQty(product);
                   const rAmt = getRowAmount(product);
                   return (
-                    <tr key={product.id} style={{ borderBottom: '1px solid #d1d5db', fontWeight: 500, color: '#1f2937' }}>
+                    <tr key={product.id} style={{ borderBottom: '1px solid #d1d5db', fontWeight: 500 }}>
                       <td style={{ ...styles.tdCell, textAlign: 'center', padding: '10px 0' }}>{product.srNo}</td>
-                      <td style={{ ...styles.tdCell, color: '#4b5563' }}>{product.secondaryCategory}</td>
-                      <td style={{ ...styles.tdCell, backgroundColor: 'rgba(239, 246, 255, 0.4)', color: '#1e3a8a', fontWeight: 600 }}>
+                      <td style={{ ...styles.tdCell }}>{product.secondaryCategory}</td>
+                      <td style={{ ...styles.tdCell, color: '#1e3a8a', fontWeight: 600 }}>
                         {product.displayCategory}
                       </td>
-                      <td style={{ ...styles.tdCell, color: '#4b5563' }}>{product.standardUnit}</td>
-                      <td style={{ ...styles.tdCell, textAlign: 'center', fontFamily: 'monospace', fontWeight: 'bold', color: '#4b5563', backgroundColor: 'rgba(249, 250, 251, 0.5)' }}>
+                      <td style={{ ...styles.tdCell, textAlign: 'center' }}>{product.standardUnit}</td>
+                      <td style={{ ...styles.tdCell, textAlign: 'center', fontFamily: 'monospace', fontWeight: 'bold' }}>
                         {product.mrp?.toFixed(0)}/{product.ptd?.toFixed(2)}
                       </td>
                       {SIZES.map((s) => {
@@ -696,6 +706,73 @@ export default function OrderForm({
           </button>
         </div>
       </div>
+
+      {showSuccessPopup && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: 'fixed',
+            top: '12px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 10000,
+            minWidth: '320px',
+            maxWidth: '460px',
+            backgroundColor: '#38b778',
+            color: '#ffffff',
+            borderRadius: '4px',
+            boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)',
+            overflow: 'hidden',
+            pointerEvents: 'none',
+          }}
+        >
+          {/* Top Header Strip */}
+          <div
+            style={{
+              backgroundColor: '#2ea369',
+              padding: '6px 12px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '13px',
+              fontWeight: 700,
+              borderBottom: '1px solid rgba(255, 255, 255, 0.18)',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '16px',
+                height: '16px',
+                borderRadius: '50%',
+                backgroundColor: '#ffffff',
+                color: '#2ea369',
+                fontSize: '11px',
+                fontWeight: 900,
+                lineHeight: 1,
+              }}
+            >
+              ✓
+            </span>
+            <span>Order Confirmation</span>
+          </div>
+
+          {/* Main Message Body */}
+          <div
+            style={{
+              padding: '10px 14px',
+              fontSize: '14px',
+              fontWeight: 500,
+              textAlign: 'left',
+            }}
+          >
+            {popupMessage}
+          </div>
+        </div>
+      )}
 
       {/* REVIEW MODAL */}
       {isPreviewOpen && (
@@ -870,54 +947,115 @@ export default function OrderForm({
 
 const styles = {
   outerWrapper: {
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100%',
-    width: '100%',
-    backgroundColor: '#f9fafb',
-    padding: '16px',
-    boxSizing: 'border-box',
-    overflow: 'hidden',
-    position: 'relative'
-  },
-  cardContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    flex: 1,
-    width: '100%',
-    minHeight: 0,
-    maxHeight: '100%',
-    backgroundColor: '#ffffff',
-    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-    border: '1px solid #e5e7eb',
-    borderRadius: '4px',
-    overflow: 'hidden'
-  },
+  display: 'flex',
+  flexDirection: 'column',
+  width: '100%',
+  minWidth: 0,
+  minHeight: 0,
+  backgroundColor: '#f3f4f6',
+  borderRadius: '8px',
+  padding: '10px',
+  boxSizing: 'border-box',
+},
+cardContainer: {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '3px',
+  width: '100%',
+  height: 'calc(100vh - 5px)', // keeps action buttons visible inside the viewport
+  minHeight: '520px',
+  minWidth: 0,
+  backgroundColor: '#ffffff',
+  borderRadius: '8px',
+  padding: '1px',
+  border: '1px solid #e5e7eb',
+  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+  boxSizing: 'border-box',
+},
   headerGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(12, 1fr)',
-    borderBottom: '1px solid #d1d5db',
-    flexShrink: 0
+    gridTemplateColumns: 'minmax(420px, 1.35fr) minmax(280px, 1fr)',
+    gap: '12px',
+    alignItems: 'stretch',
   },
   headerColLeft: {
-    gridColumn: 'span 8',
-    backgroundColor: '#DCA7A7',
-    padding: '12px',
-    borderRight: '1px solid #d1d5db'
+    display: 'grid',
+    gridTemplateRows: '1fr 1fr',
+    backgroundColor: '#ffffff',
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    overflow: 'hidden',
+  },
+  distributorRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '6px 12px',
+    borderBottom: '1px solid #d1d5db',
+    backgroundColor: '#f9fafb',
+  },
+  distributorLabel: {
+    fontWeight: 800,
+    fontSize: '14px',
+    color: '#111827',
+    whiteSpace: 'nowrap',
   },
   headerColRight: {
-    gridColumn: 'span 4',
-    backgroundColor: '#F2D1B3'
+    display: 'grid',
+    gridTemplateRows: '1fr 1fr',
+    backgroundColor: '#F9E2CE',
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    overflow: 'hidden',
+  },
+  orderMetaRow: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    alignItems: 'center',
+    textAlign: 'center',
+    fontSize: '16px',
+    borderBottom: '1px solid #9ca3af',
+  },
+  orderMetaRowLast: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    alignItems: 'center',
+    textAlign: 'center',
+    fontSize: '16px',
+  },
+  orderMetaLabel: {
+    padding: '3px 10px',
+    fontWeight: 600,
+    color: '#111827',
+    borderRight: '1px solid #9ca3af',
+    height: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxSizing: 'border-box',
+  },
+  orderMetaValue: {
+    padding: '3px 10px',
+    fontWeight: 700,
+    color: '#111827',
+    height: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    whiteSpace: 'nowrap',
+    boxSizing: 'border-box',
   },
   distributorSelect: {
-    marginLeft: '24px',
-    border: '2px solid #374151',
+    flex: 1,
+    minWidth: 0,
+    padding: '5px 8px',
     borderRadius: '4px',
-    padding: '4px 8px',
-    fontWeight: 'bold',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
     fontSize: '14px',
-    backgroundColor: '#FAF6F0',
-    outline: 'none'
+    fontWeight: 600,
+    color: '#111827',
+    outline: 'none',
   },
   metaInnerGrid: {
     display: 'grid',
@@ -927,19 +1065,59 @@ const styles = {
     fontSize: '18px',
     marginTop: '8px'
   },
+
+   metaSingleRow: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    alignItems: 'center',
+    fontSize: '13.5px',
+    backgroundColor: '#ffffff',
+  },
+  metaPair: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '3px',
+    padding: '6px 12px',
+    height: '100%',
+    borderRight: '1px solid #d1d5db',
+    overflow: 'hidden',
+    boxSizing: 'border-box',
+  },
+  metaPairLast: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '6px 12px',
+    height: '100%',
+    overflow: 'hidden',
+    boxSizing: 'border-box',
+  },
+  metaLabel: {
+    fontWeight: 700,
+    color: '#1f2937',
+    whiteSpace: 'nowrap',
+  },
+  metaValue: {
+    color: '#111827',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+
   metaCellBorder: {
     borderTop: '1px solid #9ca3af',
     borderBottom: '1px solid #9ca3af'
   },
   summaryStrip: {
-    flexShrink: 0,
-    backgroundColor: '#FFF000',
-    padding: '8px 16px',
     display: 'flex',
-    alignItems: 'center',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
-    borderBottom: '1px solid #d1d5db',
-    gap: '12px'
+    alignItems: 'center',
+    gap: '10px',
+    padding: '3px 12px',
+    backgroundColor: '#fef9c3',
+    borderRadius: '6px',
+    border: '1px solid #fde047',
   },
   badgeBlack: {
     backgroundColor: '#000000',
@@ -1011,6 +1189,7 @@ const styles = {
   tdCell: {
     borderBottom: '1px solid #d1d5db',
     borderRight: '1px solid #d1d5db',
+    fontSize: '12.5px',
     padding: '8px 12px'
   },
   qtyInput: {

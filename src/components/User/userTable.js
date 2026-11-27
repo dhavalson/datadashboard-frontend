@@ -50,6 +50,7 @@ const getRoleBadgeStyle = (role) => {
 const UserTable = ({ data = [], columns = [] }) => {
   const [nameFilter, setNameFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [designationFilter, setDesignationFilter] = useState('');
   const [zoneFilter, setZoneFilter] = useState('');
 
   const safeData = Array.isArray(data) ? data : [];
@@ -58,6 +59,7 @@ const UserTable = ({ data = [], columns = [] }) => {
     { key: 'name', label: 'Name' },
     { key: 'email', label: 'Email' },
     { key: 'role', label: 'Role' },
+    { key: 'designation', label: 'Designation' },
     { key: 'zone', label: 'Zone' },
     { key: 'territory', label: 'Territory' },
     { key: 'refresh_token', label: 'Session Status' },
@@ -67,13 +69,15 @@ const UserTable = ({ data = [], columns = [] }) => {
   const filteredData = safeData.filter((row) => {
     const nameVal = row.name ? String(row.name).toLowerCase() : '';
     const roleVal = row.role ? String(row.role).toLowerCase() : '';
+    const designationVal = row.designation ? String(row.designation).toLowerCase() : '';
     const zoneVal = row.zone ? String(row.zone).toLowerCase() : '';
 
     const matchesName = nameVal.includes(nameFilter.toLowerCase().trim());
     const matchesRole = roleVal.includes(roleFilter.toLowerCase().trim());
+    const matchesDesignation = designationVal.includes(designationFilter.toLowerCase().trim());
     const matchesZone = zoneVal.includes(zoneFilter.toLowerCase().trim());
 
-    return matchesName && matchesRole && matchesZone;
+    return matchesName && matchesRole && matchesDesignation && matchesZone;
   });
 
   const stickyHeaderStyle = {
@@ -126,6 +130,7 @@ const UserTable = ({ data = [], columns = [] }) => {
               const key = col.key ? col.key.toLowerCase() : '';
               const isNameCol = key === 'name';
               const isRoleCol = key === 'role';
+              const isDesignationCol = Key === 'designation';
               const isZoneCol = key === 'zone';
 
               return (
@@ -145,6 +150,15 @@ const UserTable = ({ data = [], columns = [] }) => {
                       placeholder="Search Role..."
                       value={roleFilter}
                       onChange={(e) => setRoleFilter(e.target.value)}
+                      style={styles.filterInput}
+                    />
+                  )}
+                  {isDesignationCol && (
+                    <input
+                      type="text"
+                      placeholder="Search Designation..."
+                      value={designationFilter}
+                      onChange={(e) => setDesignationFilter(e.target.value)}
                       style={styles.filterInput}
                     />
                   )}
