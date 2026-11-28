@@ -1,30 +1,23 @@
 import axios from 'axios';
-import {store} from './redux/store'; // Path to your Redux store
-import { setToken, logoutUser } from './redux/authSlice'; // Adjust action name based on your slice
+import { store } from './redux/store';
+import { setToken, logoutUser } from './redux/authSlice';
 
-
-const API_URL = process.env.NODE_ENV === 'production' 
-  ? 'https://datadashboard-backend.onrender.com/api' 
-  : 'http://localhost:5000/api';
+const API_URL =
+  process.env.NODE_ENV === 'production'
+    ? 'https://datadashboard-backend.onrender.com/api'
+    : 'http://localhost:5000/api';
 
 const api = axios.create({
   baseURL: API_URL,
-  withCredentials: true, // Allows cookies (like refresh tokens) to be sent automatically
+  withCredentials: true,
 });
-
-// const api = axios.create({
-//   // baseURL: 'http://localhost:5000/api',
-//   baseURL:'https://datadashboard-backend.onrender.com/api',
-//   withCredentials: true, // 👈 CRITICAL: Allows browser to send/receive HttpOnly cookies automatically
-// });
 
 // 1. Request Interceptor: Attach Access Token to every outgoing request
 api.interceptors.request.use(
   (config) => {
     const token = store.getState().auth?.token;
     if (token) {
-      config.headers['Authorization'] = `Bearer ${token}`;
-      // config.headers.Authorization = `Bearer ${token}`;
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
@@ -33,47 +26,55 @@ api.interceptors.request.use(
 
 // 2. Response Interceptor: Catch expired tokens and refresh automatically
 api.interceptors.response.use(
-  (response) => response, // Pass through successful responses
+  (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    if (originalRequest.url?.includes('/auth/refresh')) {
+    if (!originalRequest) {
       return Promise.reject(error);
     }
 
-    // Check if error is due to an expired/invalid token (403 or 401) and we haven't retried yet
+    const url = originalRequest.url || '';
+    const isAuthEndpoint = url.includes('/auth/login') || url.includes('/auth/refresh');
+
+    // Do not intercept or trigger refresh/reload on login or refresh requests
+    if (isAuthEndpoint) {
+      return Promise.reject(error);
+    }
+
     if (
-      (error.response?.status === 403 || error.response?.status === 401) &&
-      !originalRequest._retry) {
-      originalRequest._retry = true; // Prevent infinite loops
+      (error.response?.status === 401 || error.response?.status === 403) &&
+      !originalRequest._retry
+    ) {
+      originalRequest._retry = true;
 
       try {
-        // Call the refresh endpoint (browser automatically attaches the refreshToken HttpOnly cookie)
-        // const res = await axios.post('https://datadashboard-backend.onrender.com/api',
-        const res = await api.post(`/auth/refresh`,
-          // 'http://localhost:5000/api/auth/refresh',
-          
-          {},
+        const fallbackRefreshToken =
+          store.getState().auth?.refreshToken || localStorage.getItem('refreshToken');
+
+        const res = await api.post(
+          '/auth/refresh',
+          fallbackRefreshToken ? { refreshToken: fallbackRefreshToken } : {},
           { withCredentials: true }
         );
 
         if (res.data?.success && res.data?.token) {
           const newAccessToken = res.data.token;
-
-          // Save new token to Redux store
           store.dispatch(setToken(newAccessToken));
 
-          // Update header for the failed request and retry it
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
           return api(originalRequest);
         }
       } catch (refreshError) {
-        console.error('Refresh token expired or invalid. Forcing logout.', refreshError);
-        
-        // Optional: Dispatch logout action or redirect to login if refresh token also expired
+        console.error('Refresh token expired or invalid. Clearing session.', refreshError);
         store.dispatch(logoutUser());
-        window.location.href = '/login';
-        
+        localStorage.removeItem('refreshToken');
+
+        // Only redirect if not already on /login, without forcing a reload loop
+        if (window.location.pathname !== '/login') {
+          window.location.replace('/login');
+        }
+
         return Promise.reject(refreshError);
       }
     }
