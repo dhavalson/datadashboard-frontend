@@ -23,6 +23,20 @@ const formatToDDMMYYYY = (val) => {
   return `${day}/${month}/${year}`;
 };
 
+const formatAllowedCategory = (value) => {
+  if (!value) return '';
+  // console.log(value)
+
+  const items = Array.isArray(value)
+    ? value
+    : String(value).replace(/[{}[\]"]/g, '').split(',');
+
+  return items
+    .map((item) => String(item).replace(/[{}[\]"]/g, '').trim())
+    .filter(Boolean)
+    .join(', ');
+};
+
 const formatCurrency = (val) => {
   if (val === null || val === undefined || val === '') return '-';
   const num = parseFloat(String(val).replace(/,/g, ''));
@@ -36,9 +50,9 @@ const getStatusCellStyle = (value) => {
 
   switch (status) {
     case 'active':
-      return { backgroundColor: '#12dd12', color: '#000', fontWeight: 'bold', textAlign: 'center' };
+      return { backgroundColor: '#16a34a', color: '#ffffff', fontWeight: '600', textAlign: 'center' };
     case 'inactive':
-      return { backgroundColor: '#e64a0d', color: '#000', fontWeight: 'bold', textAlign: 'center' };
+      return { backgroundColor: '#dc2626', color: '#ffffff', fontWeight: '600', textAlign: 'center' };
     default:
       return {};
   }
@@ -121,6 +135,7 @@ const DistributorTable = ({ data = [], columns = [] }) => {
             {safeColumns.map((col) => {
               const isDistributorCol = col.key && col.key.toLowerCase() === 'distributor';
               const isStatusCol = col.key && col.key.toLowerCase() === 'status';
+              const isAllowedCategoryCol = col.key && col.key.toLowerCase() === 'allowed_category'
 
               return (
                 <th key={`filter-${col.key}`} style={stickyFilterStyle}>
@@ -155,6 +170,7 @@ const DistributorTable = ({ data = [], columns = [] }) => {
                 {safeColumns.map((col) => {
                   const key = col.key ? col.key.toLowerCase() : '';
                   const isStatusCol = key === 'status';
+                  const isAllowedCategoryCol = key === 'allowed_category';
                   const isDateCol = col.isDate || key.includes('date');
                   const isNumericCol = ['no_of_boxes_order', 'no_of_sent_box', 'total_amt', 'taxable_amt'].includes(key) || typeof row[col.key] === 'number';
 
@@ -173,6 +189,8 @@ const DistributorTable = ({ data = [], columns = [] }) => {
                     cellValue = formatToDDMMYYYY(row[col.key]);
                   } else if (isNumericCol && typeof row[col.key] === 'number') {
                     cellValue = formatCurrency(row[col.key]);
+                  } else if (isAllowedCategoryCol){
+                    cellValue = formatAllowedCategory(row[col.key]) ?? '-';
                   } else {
                     cellValue = row[col.key] ?? '-';
                   }

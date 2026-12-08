@@ -45,6 +45,43 @@ const parseExcelDate = (val) => {
   return null;
 };
 
+// const PREDEFINED_SIZE_ORDER = [
+//   'XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', '3XL', '4XL', '5XL',
+//   'ONE SIZE', '30inch', '32inch', '34inch', '36inch', '38inch', '40inch', '42inch'
+// ];
+// const activeProducts = useMemo(() => {
+//     if (!Array.isArray(allowedCategoryForCurrentDist) || allowedCategoryForCurrentDist.length === 0) {
+//       return [];
+//     }
+
+//     const normalizedAllowed = new Set(allowedCategoryForCurrentDist);
+
+//     return (productData || []).filter((product) => {
+//       const isActive =
+//         String(product?.status || '').trim().toLowerCase() === 'active';
+//       if (!isActive) return false;
+
+//       const productCategories = parseCategoryTokens(product?.distributor_allowed_category);
+//       return productCategories.some((cat) => normalizedAllowed.has(cat));
+//     });
+//   }, [productData, allowedCategoryForCurrentDist]);
+
+
+
+// const sizes = useMemo(() => {
+//     if (!Array.isArray(activeProducts)) return [];
+
+//     const rawUniqueSizes = [
+//       ...new Set(
+//         activeProducts
+//           .map((item) => item?.variant?.toString().trim())
+//           .filter(Boolean)
+//       )
+//     ];
+
+//     return sortSizes(rawUniqueSizes);
+//   }, [activeProducts]);
+
 const mapExcelRowToDbFields = (row) => ({
   order_no: row['Order No'] || row['order_no'] || null,
   order_date: parseExcelDate(row['Order Date'] || row['order_date']),
@@ -88,6 +125,10 @@ const PrimaryOrdersSummary = () => {
   const dispatch = useDispatch();
 
   const { user } = useSelector((state) => state.auth || {});
+  const userRole = String(user?.role || '').trim().toLowerCase();
+  const isAdmin = userRole === 'admin';
+  // console.log(isAdmin);
+
   const { productData = [] } = useSelector((state) => state.product || {});
   const { distributorData = [] } = useSelector((state) => state.distributor || {});
 
@@ -272,222 +313,225 @@ const PrimaryOrdersSummary = () => {
   }
 
   const baseColumns = generateAllColumns(data);
-  const actionColumn = {
-    key: 'actions',
-    label: 'Actions',
-    render: (row) => (
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <button
-          type="button"
-          onClick={() => handleEditClick(row)}
-          style={styles.editBtn}
-          title="Edit Order"
-        >
-          <FaEdit />
-        </button>
-        <button
-          type="button"
-          onClick={() => handleDelete(row.id || row.order_no)}
-          style={styles.deleteBtn}
-          title="Delete Order"
-        >
-          <FaTrash />
-        </button>
-      </div>
-    ),
-  };
-  const allColumns = [...baseColumns, actionColumn];
 
-  return (
-    <div style={{ width: '100%', minWidth: 0 }}>
-      {isEditing ? (
-        <div style={{ padding: '10px 20px', boxSizing: 'border-box' }}>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '12px',
-              padding: '5px 14px',
-              backgroundColor: '#ffffff',
-              borderRadius: '8px',
-              border: '1px solid #e5e7eb',
-            }}
-          >
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#111827' }}>
-              Edit Order ({editingOrderData?.order_no || editingOrderData?.items?.[0]?.order_no || ''})
-            </h3>
-            <button
-              type="button"
-              onClick={() => {
-                setIsEditing(false);
-                setEditingOrderData(null);
-              }}
-              style={{
-                backgroundColor: '#374151',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '5px 14px',
-                fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              ← Back to Summary
-            </button>
-          </div>
+const actionColumn = {
+  key: 'actions',
+  label: 'Actions',
+  render: (row) => (
+    <div style={{ display: 'flex', gap: '8px' }}>
+      <button
+        type="button"
+        onClick={() => handleEditClick(row)}
+        style={styles.editBtn}
+        title="Edit Order"
+      >
+        <FaEdit />
+      </button>
+      <button
+        type="button"
+        onClick={() => handleDelete(row.id || row.order_no)}
+        style={styles.deleteBtn}
+        title="Delete Order"
+      >
+        <FaTrash />
+      </button>
+    </div>
+  ),
+};
 
-          <OrderFormToEditOrder
-            INITIAL_PRODUCTS={normalizedProducts}
-            DISTRIBUTORS={normalizedDistributors}
-            SIZES={['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL']}
-            initialOrderData={editingOrderData}
-            orderNo={editingOrderData?.order_no || editingOrderData?.items?.[0]?.order_no}
-            onSaveComplete={() => {
-              setIsEditing(false);
-              setEditingOrderData(null);
-              setPopupMessage('Order Updated Successfully !!');
-              setShowSuccessPopup(true);
-              fetchOrdersSummary();
-            }}
-          />
-        </div>
-      ) : (
-        <div style={styles.pageContainer}>
-          <div style={styles.headerContainer}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: '24px' }}>Primary Orders Summary</h2>
-              <p style={{ margin: '4px 0 0 0', color: '#555' }}>
-                Showing summary records of primary orders
-              </p>
-            </div>
+const allColumns = isAdmin ? [...baseColumns, actionColumn] : baseColumns;
 
-            <div style={styles.topRightControls}>
-              <button type="button" onClick={handleExportExcel} style={styles.exportBtn}>
-                <FaFileDownload /> Download Excel
-              </button>
-              <label style={styles.importBtn}>
-                <FaFileUpload /> Upload Excel
-                <input type="file" accept=".xlsx, .xls" onChange={handleImportExcel} hidden />
-              </label>
-            </div>
-          </div>
-
-          {/* FILTER BAR */}
-          <div style={styles.filterBar}>
-            <input
-              type="date"
-              value={formatDateToValue(fromDate)}
-              onChange={(e) => setFromDate(formatDateToDisplay(e.target.value))}
-              style={styles.filterInput}
-            />
-            <input
-              type="date"
-              value={formatDateToValue(toDate)}
-              onChange={(e) => setToDate(formatDateToDisplay(e.target.value))}
-              style={styles.filterInput}
-            />
-            <select
-              value={territory}
-              onChange={(e) => setTerritory(e.target.value)}
-              style={styles.filterSelect}
-            >
-              <option value="">Filter by Geo Location</option>
-              {uniqueTerritories.map((terr, idx) => (
-                <option key={idx} value={terr}>
-                  {terr}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={searchCodeName}
-              onChange={(e) => setSearchCodeName(e.target.value)}
-              placeholder="Search by Order No or Distributor Code or Distributor Name..."
-              style={styles.filterInputWide}
-            />
-            <button type="button" onClick={handleSearchClick} style={styles.searchBtn}>
-              <FaSearch /> Search
-            </button>
-            <button type="button" onClick={handleResetClick} style={styles.resetBtn} title="Reset Filters">
-              <FaRedo /> Reset
-            </button>
-          </div>
-
-          <div style={styles.tableContainer}>
-            <PrimaryOrdersSummaryTable data={data} columns={allColumns} />
-            <p style={styles.totalText}>Total Results: {data.length}</p>
-          </div>
-        </div>
-      )}
-
-      {showSuccessPopup && (
+return (
+  <div style={{ width: '100%', minWidth: 0 }}>
+    {isEditing ? (
+      <div style={{ padding: '10px 20px', boxSizing: 'border-box' }}>
         <div
-          role="status"
-          aria-live="polite"
           style={{
-            position: 'fixed',
-            top: '12px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 10000,
-            minWidth: '320px',
-            maxWidth: '460px',
-            backgroundColor: '#38b778',
-            color: '#ffffff',
-            borderRadius: '4px',
-            boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)',
-            overflow: 'hidden',
-            pointerEvents: 'none',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '12px',
+            padding: '5px 14px',
+            backgroundColor: '#ffffff',
+            borderRadius: '8px',
+            border: '1px solid #e5e7eb',
           }}
         >
-          <div
+          <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#111827' }}>
+            Edit Order ({editingOrderData?.order_no || editingOrderData?.items?.[0]?.order_no || ''})
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              setIsEditing(false);
+              setEditingOrderData(null);
+            }}
             style={{
-              backgroundColor: '#2ea369',
-              padding: '6px 12px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
+              backgroundColor: '#374151',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '6px',
+              padding: '5px 14px',
               fontSize: '13px',
-              fontWeight: 700,
-              borderBottom: '1px solid rgba(255, 255, 255, 0.18)',
+              fontWeight: 600,
+              cursor: 'pointer',
             }}
           >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: '16px',
-                height: '16px',
-                borderRadius: '50%',
-                backgroundColor: '#ffffff',
-                color: '#2ea369',
-                fontSize: '11px',
-                fontWeight: 900,
-                lineHeight: 1,
-              }}
-            >
-              ✓
-            </span>
-            <span>Order Confirmation</span>
+            ← Back to Summary
+          </button>
+        </div>
+
+        <OrderFormToEditOrder
+          INITIAL_PRODUCTS={normalizedProducts}
+          DISTRIBUTORS={normalizedDistributors}
+          // SIZES={['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL']}
+          SIZEZ={['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', 'One Size']}
+          initialOrderData={editingOrderData}
+          orderNo={editingOrderData?.order_no || editingOrderData?.items?.[0]?.order_no}
+          onSaveComplete={() => {
+            setIsEditing(false);
+            setEditingOrderData(null);
+            setPopupMessage('Order Updated Successfully !!');
+            setShowSuccessPopup(true);
+            fetchOrdersSummary();
+          }}
+        />
+      </div>
+    ) : (
+      <div style={styles.pageContainer}>
+        <div style={styles.headerContainer}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: '24px' }}>Primary Orders Summary</h2>
+            <p style={{ margin: '4px 0 0 0', color: '#555' }}>
+              Showing summary records of primary orders
+            </p>
           </div>
 
-          <div
-            style={{
-              padding: '10px 14px',
-              fontSize: '14px',
-              fontWeight: 500,
-              textAlign: 'left',
-            }}
-          >
-            {popupMessage}
+          <div style={styles.topRightControls}>
+            <button type="button" onClick={handleExportExcel} style={styles.exportBtn}>
+              <FaFileDownload /> Download Excel
+            </button>
+            {/* <label style={styles.importBtn}>
+              <FaFileUpload /> Upload Excel
+              <input type="file" accept=".xlsx, .xls" onChange={handleImportExcel} hidden />
+            </label> */}
           </div>
         </div>
-      )}
-    </div>
-  );
+
+        {/* FILTER BAR */}
+        <div style={styles.filterBar}>
+          <input
+            type="date"
+            value={formatDateToValue(fromDate)}
+            onChange={(e) => setFromDate(formatDateToDisplay(e.target.value))}
+            style={styles.filterInput}
+          />
+          <input
+            type="date"
+            value={formatDateToValue(toDate)}
+            onChange={(e) => setToDate(formatDateToDisplay(e.target.value))}
+            style={styles.filterInput}
+          />
+          <select
+            value={territory}
+            onChange={(e) => setTerritory(e.target.value)}
+            style={styles.filterSelect}
+          >
+            <option value="">Filter by Geo Location</option>
+            {uniqueTerritories.map((terr, idx) => (
+              <option key={idx} value={terr}>
+                {terr}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={searchCodeName}
+            onChange={(e) => setSearchCodeName(e.target.value)}
+            placeholder="Search by Order No or Distributor Code or Distributor Name..."
+            style={styles.filterInputWide}
+          />
+          <button type="button" onClick={handleSearchClick} style={styles.searchBtn}>
+            <FaSearch /> Search
+          </button>
+          <button type="button" onClick={handleResetClick} style={styles.resetBtn} title="Reset Filters">
+            <FaRedo /> Reset
+          </button>
+        </div>
+
+        <div style={styles.tableContainer}>
+          <PrimaryOrdersSummaryTable data={data} columns={allColumns} />
+          {/* <p style={styles.totalText}>Total Results: {data.length}</p> */}
+        </div>
+      </div>
+    )}
+
+    {showSuccessPopup && (
+      <div
+        role="status"
+        aria-live="polite"
+        style={{
+          position: 'fixed',
+          top: '12px',
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 10000,
+          minWidth: '320px',
+          maxWidth: '460px',
+          backgroundColor: '#38b778',
+          color: '#ffffff',
+          borderRadius: '4px',
+          boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)',
+          overflow: 'hidden',
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            backgroundColor: '#2ea369',
+            padding: '6px 12px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '13px',
+            fontWeight: 700,
+            borderBottom: '1px solid rgba(255, 255, 255, 0.18)',
+          }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '16px',
+              height: '16px',
+              borderRadius: '50%',
+              backgroundColor: '#ffffff',
+              color: '#2ea369',
+              fontSize: '11px',
+              fontWeight: 900,
+              lineHeight: 1,
+            }}
+          >
+            ✓
+          </span>
+          <span>Order Confirmation</span>
+        </div>
+
+        <div
+          style={{
+            padding: '10px 14px',
+            fontSize: '14px',
+            fontWeight: 500,
+            textAlign: 'left',
+          }}
+        >
+          {popupMessage}
+        </div>
+      </div>
+    )}
+  </div>
+);
 };
 
 const styles = {

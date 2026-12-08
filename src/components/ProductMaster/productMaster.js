@@ -84,6 +84,7 @@ const mapExcelRowToDbFields = (row) => {
     product_code: getStringField('Product Code', 'product_code', 'Product_AttributeText1'),
     status: getStringField('Status', 'status') || 'Active',
     product_range: getStringField('product_range', 'Product_Range'),
+    distributor_allowed_category: getStringField('distributor_allowed_category', "Distributor_Allowed_Category"),
 
     // Optional String Fields
     alternate_category: getStringField('Alternate Category', 'alternate_category'),

@@ -36,9 +36,9 @@ const getStatusCellStyle = (value) => {
 
   switch (status) {
     case 'active':
-      return { backgroundColor: '#10b981', color: '#ffffff', fontWeight: '600', textAlign: 'center' };
+      return { backgroundColor: '#16a34a', color: '#ffffff', fontWeight: '600', textAlign: 'center' };
     case 'inactive':
-      return { backgroundColor: '#ef4444', color: '#ffffff', fontWeight: '600', textAlign: 'center' };
+      return { backgroundColor: '#dc2626', color: '#ffffff', fontWeight: '600', textAlign: 'center' };
     default:
       return {};
   }

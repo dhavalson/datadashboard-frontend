@@ -57,13 +57,16 @@ const mapExcelRowToDbFields = (row) => {
     zone: row['Zone'] || row['zone'] || null,
     territory: row['Territory'] || row['territory'] || null,
     allowed_category: row['allowed_category'] || row['Allowed_Category'] || null,
-     
+
     // contact_person: row['Contact Person'] || row['contact_person'] || null,
     // phone: row['Phone'] || row['phone'] ? String(row['Phone'] || row['phone']) : null,
     // email: row['Email'] || row['email'] || null,
     // address: row['Address'] || row['address'] || null,
     // credit_limit: row['Credit Limit'] || row['credit_limit'] ? parseFloat(row['Credit Limit'] || row['credit_limit']) : 0,
     status: row['Status'] || row['status'] || 'Active',
+    distributor_mailid : row['distributor_mailid'] || null,
+    asm_mailid : row['asm_mailid'] || null,
+    rsm_mailid : row['rsm_mailid'] || null,
     created_at: parseExcelDate(row['Created At'] || row['created_at']),
   };
 };
@@ -81,9 +84,10 @@ const DistributorMaster = () => {
   const dispatch = useDispatch();
 
   const { distributorData = [], distributorLoading, distributorError } = useSelector((state) => state.distributor || {});
-  // console.log(data);
-  
   const { user } = useSelector((state) => state.auth || {});
+  const userRole = String(user?.role || '').trim().toLowerCase();
+  const isAdmin = userRole === 'admin';
+  // console.log(data);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRow, setEditingRow] = useState(null);
@@ -94,11 +98,42 @@ const DistributorMaster = () => {
   }, [dispatch, user?.id]);
 
   // --- EXCEL EXPORT ---
+  // const handleExportExcel = () => {
+  //   const worksheet = XLSX.utils.json_to_sheet(distributorData);
+  //   console.log(distributorData);
+
+  //   const workbook = XLSX.utils.book_new();
+  //   XLSX.utils.book_append_sheet(workbook, worksheet, 'Distributor_Master');
+  //   // XLSX.writeFile(workbook, `Distributor_Master_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  // };
+
   const handleExportExcel = () => {
-    const worksheet = XLSX.utils.json_to_sheet(data);
+    // console.log(distributorData);
+
+    const exportRows = (distributorData || []).map((row) => {
+      const rawAllowed = row?.allowed_category;
+      const allowedText = Array.isArray(rawAllowed)
+        ? rawAllowed
+          .map((item) => String(item ?? '').replace(/[{}[\]"]/g, '').trim())
+          .filter(Boolean)
+          .join(', ')
+        : String(rawAllowed ?? '')
+          .replace(/[{}[\]"]/g, '')
+          .trim();
+
+      return {
+        ...row,
+        allowed_category: allowedText,
+      };
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(exportRows);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Distributor_Master');
-    XLSX.writeFile(workbook, `Distributor_Master_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(
+      workbook,
+      `Distributor_Master_Report_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
   };
 
   // --- EXCEL IMPORT WITH SANITIZATION ---
@@ -195,7 +230,7 @@ const DistributorMaster = () => {
     if (!window.confirm('Are you sure you want to delete this distributor record?')) return;
     try {
       // await axios.delete(`http://localhost:5000/api/distributors/distributormaster/${id}`, {
-        await api.delete('/distributors/distributormaster/${id}', {
+      await api.delete('/distributors/distributormaster/${id}', {
         withCredentials: true,
       });
       alert('Distributor record deleted successfully!');
@@ -218,13 +253,13 @@ const DistributorMaster = () => {
         <button onClick={() => handleOpenModal(row)} style={styles.editBtn} title="Edit">
           <FaEdit />
         </button>
-        <button onClick={() => handleDelete(row.id )} style={styles.deleteBtn} title="Delete">
+        <button onClick={() => handleDelete(row.id)} style={styles.deleteBtn} title="Delete">
           <FaTrash />
         </button>
       </div>
     ),
   };
-  const allColumns = [...baseColumns, actionColumn];
+  const allColumns = isAdmin ? [...baseColumns, actionColumn] : baseColumns;
 
   return (
     <div
@@ -238,31 +273,55 @@ const DistributorMaster = () => {
         boxSizing: 'border-box',
       }}
     >
-      <div style={styles.headerContainer}>
+      {/* <div style={styles.headerContainer}>
         <div style={{ flexShrink: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
             <h2 style={{ margin: 0, marginRight: '500px', fontSize: '24px' }}>Distributor Master</h2>
 
+
+            <div>
+              <h2 style={{ margin: 0, fontSize: '22px', color: '#1e293b' }}>Distributor Master</h2>
+              <p style={{ margin: '2px 0 0 0', color: '#64748b', fontSize: '13px' }}>
+                Showing detail records of all ditributor
+              </p>
+            </div>
+
             <button onClick={handleExportExcel} style={styles.exportBtn}>
               <FaFileDownload /> Download Excel
             </button>
-            {/* <button onClick={() => handleOpenModal(null)} style={styles.addBtn}>
-              <FaPlus /> Add Distributor
-            </button> */}
-
-            <label style={styles.importBtn}>
-              <FaFileUpload /> Upload Excel
-              <input type="file" accept=".xlsx, .xls" onChange={handleImportExcel} hidden />
-            </label>
-          </div>
-
-          <p style={{ margin: '0 0 10px 0', color: '#555' }}>
-            Showing records of all registered distributors
-          </p>
+            
+            {isAdmin && (
+              <label style={styles.importBtn}>
+                <FaFileUpload /> Upload Excel
+                <input type="file" accept=".xlsx, .xls" onChange={handleImportExcel} hidden />
+              </label>
+            )}
+          </div>          
         </div>
-      </div>
+      </div> */}
 
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', marginBottom: '90px' }}>
+      <div style={styles.headerContainer}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '22px', color: '#1e293b' }}>Distributor Master</h2>
+                <p style={{ margin: '2px 0 0 0', color: '#64748b', fontSize: '13px' }}>
+                  Showing detail records of all distributors
+                </p>
+              </div>
+      
+              <div style={styles.topRightControls}>
+                <button onClick={handleExportExcel} style={styles.exportBtn}>
+                  <FaFileDownload /> Download Excel
+                </button>
+                {isAdmin && (
+              <label style={styles.importBtn}>
+                <FaFileUpload /> Upload Excel
+                <input type="file" accept=".xlsx, .xls" onChange={handleImportExcel} hidden />
+              </label>
+            )}
+              </div>
+            </div>
+
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', marginBottom: '5px' }}>
         <DistributorTable data={distributorData} columns={allColumns} />
         <p style={{ padding: '0', margin: '0', fontFamily: 'Calibri', fontWeight: 'bold', textAlign: 'center' }}>
           Total Results: {distributorData.length}

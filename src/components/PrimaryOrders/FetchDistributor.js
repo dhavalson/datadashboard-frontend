@@ -19,10 +19,12 @@ export const FetchDistributor = () => {
   // 2. Wrap reduction in useMemo to prevent re-render loops in OrderForm
   const DISTRI_ALLOWED_GROUP = useMemo(() => {
     return (distributorData || []).reduce((acc, dist) => {
-      acc[dist.name] = dist.allowed_groups || dist.secondary_category || [];
+      acc[dist.distributor_name] = dist.allowed_category || dist.secondary_category || [];
       return acc;
     }, {});
   }, [distributorData]);
+  // console.log(DISTRI_ALLOWED_GROUP);
+  
 
   // Return data as the first element so DISTRIBUTORS in OrderForm receives the list
   return [distributorData, DISTRI_ALLOWED_GROUP, distributorLoading, distributorError];

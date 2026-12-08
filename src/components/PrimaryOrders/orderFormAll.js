@@ -6,92 +6,179 @@ import { fetchProductDetails } from '../../redux/productSlice';
 import { FetchDistributor } from './FetchDistributor';
 import { fetchDistributorDetails } from '../../redux/distributorSlice';
 
+const PREDEFINED_SIZE_ORDER = [
+  'XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', '3XL', '4XL', '5XL',
+  'ONE SIZE', '30inch', '32inch', '34inch', '36inch', '38inch', '40inch', '42inch'
+];
+
+const cleanToken = (val) =>
+  String(val ?? '')
+    .replace(/[{}[\]"]/g, '')
+    .trim()
+    .toLowerCase();
+
+const parseCategoryTokens = (rawValue) => {
+  if (rawValue == null) return [];
+
+  if (Array.isArray(rawValue)) {
+    return rawValue.flatMap((entry) => parseCategoryTokens(entry));
+  }
+
+  if (typeof rawValue === 'string') {
+    const trimmed = rawValue.trim();
+    if (!trimmed) return [];
+
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return parseCategoryTokens(parsed);
+      } catch {
+        // Fall back to delimiter split if not valid JSON
+      }
+    }
+
+    return trimmed
+      .replace(/^\{|\}$/g, '')
+      .split(/[,|/]+/)
+      .map(cleanToken)
+      .filter(Boolean);
+  }
+
+  const single = cleanToken(rawValue);
+  return single ? [single] : [];
+};
+
+const sortSizes = (sizeArray) => {
+  if (!Array.isArray(sizeArray)) return [];
+
+  return [...sizeArray].sort((a, b) => {
+    const cleanA = String(a || '').trim().toUpperCase();
+    const cleanB = String(b || '').trim().toUpperCase();
+
+    const indexA = PREDEFINED_SIZE_ORDER.indexOf(cleanA);
+    const indexB = PREDEFINED_SIZE_ORDER.indexOf(cleanB);
+
+    if (indexA !== -1 && indexB !== -1) {
+      return indexA - indexB;
+    }
+    if (indexA !== -1) return -1;
+    if (indexB !== -1) return 1;
+
+    const numA = parseInt(cleanA.replace(/\D/g, ''), 10);
+    const numB = parseInt(cleanB.replace(/\D/g, ''), 10);
+
+    if (!isNaN(numA) && !isNaN(numB)) {
+      return numA - numB;
+    }
+
+    return cleanA.localeCompare(cleanB);
+  });
+};
+
 export default function OrderFormAll() {
   const dispatch = useDispatch();
 
   const { user } = useSelector((state) => state.auth || {});
   const { productData = [], productLoading, productError } = useSelector((state) => state.product || {});
   const [DISTRIBUTORS = [], DISTRI_ALLOWED_GROUP = {}, loadingD] = FetchDistributor();
-  const DISTRIBUTORS_ACTIVE = DISTRIBUTORS.filter(item => item.status == 'Active')
-  // console.log(DISTRIBUTORS_a);  
+
+  const DISTRIBUTORS_ACTIVE = useMemo(
+    () =>
+      (DISTRIBUTORS || []).filter(
+        (item) => String(item?.status || '').trim().toLowerCase() === 'active'
+      ),
+    [DISTRIBUTORS]
+  );
 
   const [selectedDistributor, setSelectedDistributor] = useState(null);
 
-  const activeProducts = useMemo(() => {
-  return productData.filter((product) => 
-    String(product?.status || '').trim().toLowerCase() === 'active'
-  );
-}, [productData]);
+  const distributorName = (
+    selectedDistributor?.distributor_name ||
+    selectedDistributor?.name ||
+    ''
+  ).trim();
 
+  // Resolve allowed categories for the active distributor (direct field first, then lookup map)
+  const allowedCategoryForCurrentDist = useMemo(() => {
+    const directAllowed =
+      selectedDistributor?.allowed_category ?? selectedDistributor?.secondary_category;
 
-  // Master custom sort SIZES order map
-  const PREDEFINED_SIZE_ORDER = [
-    'XS', 'S', 'M', 'L', 'XL', '2XL', 'XXL', '3XL', '4XL', '5XL',
-    'ONE SIZE', '30inch', '32inch', '34inch', '36inch', '38inch', '40inch', '42inch'
-  ];
+    if (directAllowed != null) {
+      return parseCategoryTokens(directAllowed);
+    }
 
-  const sortSizes = (sizeArray) => {
-    if (!Array.isArray(sizeArray)) return [];
+    if (!distributorName || !DISTRI_ALLOWED_GROUP) return [];
 
-    return [...sizeArray].sort((a, b) => {
-      const cleanA = String(a || '').trim().toUpperCase();
-      const cleanB = String(b || '').trim().toUpperCase();
+    if (Array.isArray(DISTRI_ALLOWED_GROUP[distributorName])) {
+      return parseCategoryTokens(DISTRI_ALLOWED_GROUP[distributorName]);
+    }
 
-      const indexA = PREDEFINED_SIZE_ORDER.indexOf(cleanA);
-      const indexB = PREDEFINED_SIZE_ORDER.indexOf(cleanB);
+    const matchedKey = Object.keys(DISTRI_ALLOWED_GROUP).find(
+      (key) => key.trim().toLowerCase() === distributorName.toLowerCase()
+    );
 
-      // 1. Both sizes exist in predefined standard list (e.g., S vs XL)
-      if (indexA !== -1 && indexB !== -1) {
-        return indexA - indexB;
-      }
+    return matchedKey ? parseCategoryTokens(DISTRI_ALLOWED_GROUP[matchedKey]) : [];
+  }, [selectedDistributor, distributorName, DISTRI_ALLOWED_GROUP]);
 
-      // 2. Standard predefined sizes always come first
-      if (indexA !== -1) return -1;
-      if (indexB !== -1) return 1;
+  // Unique normalized categories across product_master
+  const uniqueProductCategories = useMemo(() => {
+    const categoriesSet = new Set();
 
-      // 3. Extract numbers for inch sizes (e.g., "30inch", "32INCH", "30")
-      const numA = parseInt(cleanA.replace(/\D/g, ''), 10);
-      const numB = parseInt(cleanB.replace(/\D/g, ''), 10);
-
-      // If both are numeric/inch measurements, sort numerically ascending (30 ➔ 32 ➔ 34 ➔ 36 ➔ 38 ➔ 40 ➔ 42)
-      if (!isNaN(numA) && !isNaN(numB)) {
-        return numA - numB;
-      }
-
-      // 4. Fallback alphabetical sorting for unknown text
-      return cleanA.localeCompare(cleanB);
+    (productData || []).forEach((product) => {
+      parseCategoryTokens(product?.distributor_allowed_category).forEach((cat) => {
+        categoriesSet.add(cat);
+      });
     });
-  };
 
-  // 1. Compute unique sizes dynamically using useMemo (No infinite re-render)
+    return Array.from(categoriesSet);
+  }, [productData]);
+
+  // Filter active products matching distributor's allowed_category (empty/blank => no products allowed)
+  const activeProducts = useMemo(() => {
+    if (!Array.isArray(allowedCategoryForCurrentDist) || allowedCategoryForCurrentDist.length === 0) {
+      return [];
+    }
+
+    const normalizedAllowed = new Set(allowedCategoryForCurrentDist);
+
+    return (productData || []).filter((product) => {
+      const isActive =
+        String(product?.status || '').trim().toLowerCase() === 'active';
+      if (!isActive) return false;
+
+      const productCategories = parseCategoryTokens(product?.distributor_allowed_category);
+      return productCategories.some((cat) => normalizedAllowed.has(cat));
+    });
+  }, [productData, allowedCategoryForCurrentDist]);
+
+  // Compute unique sorted sizes from filtered activeProducts
   const sizes = useMemo(() => {
     if (!Array.isArray(activeProducts)) return [];
 
-
-    // 1. Extract unique raw variant strings
     const rawUniqueSizes = [
-      ...new Set(activeProducts.map((item) => item?.variant?.toString().trim()).filter(Boolean))
+      ...new Set(
+        activeProducts
+          .map((item) => item?.variant?.toString().trim())
+          .filter(Boolean)
+      )
     ];
 
-    // 2. Return strictly sorted sizes
     return sortSizes(rawUniqueSizes);
   }, [activeProducts]);
 
-  // 2. Set default selected distributor safely when loaded
+  // Set default selected distributor from active distributors
   useEffect(() => {
-    if (DISTRIBUTORS.length > 0 && !selectedDistributor) {
-      setSelectedDistributor(DISTRIBUTORS[0]);
+    if (DISTRIBUTORS_ACTIVE.length > 0 && !selectedDistributor) {
+      // setSelectedDistributor(DISTRIBUTORS_ACTIVE[0]);
+      setSelectedDistributor(null);
     }
-  }, [DISTRIBUTORS, selectedDistributor]);
+  }, [DISTRIBUTORS_ACTIVE, selectedDistributor]);
 
-  // 3. Dispatch data fetching thunks
+  // Dispatch data fetching thunks
   useEffect(() => {
     dispatch(fetchProductDetails());
     dispatch(fetchDistributorDetails());
   }, [dispatch, user?.id]);
-
-  const distributorName = selectedDistributor?.distributor_name || '';
-  const allowedGroupsForCurrentDist = DISTRI_ALLOWED_GROUP[distributorName] || [];
 
   if (productLoading || loadingD) {
     return (
@@ -108,15 +195,28 @@ export default function OrderFormAll() {
       </div>
     );
   }
+  console.log({
+  selectedDistributor,
+  allowedCategoryForCurrentDist,
+  productDataLength: productData?.length,
+  sampleProduct: productData?.[0],
+  activeCount: productData?.filter((p) => String(p?.status || '').trim().toLowerCase() === 'active').length,
+  activeProducts: activeProducts,
+  matchingCategoryCount: productData?.filter((p) =>
+    allowedCategoryForCurrentDist.includes(
+      String(p?.distributor_allowed_category ?? '').replace(/[{}[\]"]/g, '').trim().toLowerCase()
+    )
+  ).length,
+});
 
   return (
     <OrderForm
       INITIAL_PRODUCTS={activeProducts}
       DISTRIBUTORS={DISTRIBUTORS_ACTIVE}
       SIZES={sizes}
-      DISTRI_ALLOWED_GROUP={allowedGroupsForCurrentDist}
-      // selectedDistributor={selectedDistributor}
-      // setSelectedDistributor={setSelectedDistributor}
+      // DISTRI_ALLOWED_GROUP={allowedCategoryForCurrentDist}
+      selectedDistributor={selectedDistributor}
+      setSelectedDistributor={setSelectedDistributor}
     />
   );
 }

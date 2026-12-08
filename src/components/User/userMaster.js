@@ -322,6 +322,16 @@ const UserMaster = () => {
                     style={styles.inputField}
                   />
                 </div>
+                <div style={{ marginBottom: '10px' }}>
+                  <label style={styles.label}>Status</label>
+                  <input
+                    type="text"
+                    value={formData.status ?? ''}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    placeholder="e.g. Active or Inactive"
+                    style={styles.inputField}
+                  />
+                </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '15px' }}>
                   <button type="button" onClick={() => setIsModalOpen(false)} style={styles.cancelBtn}>

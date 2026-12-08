@@ -8,6 +8,7 @@ import api from '../../api';
 import { fetchDistributorDetails } from '../../redux/distributorSlice'; // adjust path if needed
 import { getDefaultDates, formatDateToDisplay, formatDateToValue } from '../utils/helpers';
 
+
 // 1. Helper to convert Excel date serials, strings (DD-MM-YYYY), or empty cells to YYYY-MM-DD / null
 const parseExcelDate = (val) => {
   if (val === null || val === undefined || String(val).trim() === '') {
@@ -115,6 +116,9 @@ const PrimaryOrderDetails = () => {
 
   // Distributor data for unique territories
   const { distributorData = [] } = useSelector((state) => state.distributor || {});
+  const { user } = useSelector((state) => state.auth || {});
+    const userRole = String(user?.role || '').trim().toLowerCase();
+    const isAdmin = userRole === 'admin';
 
   const { defaultFrom, defaultTo } = getDefaultDates(); // get the from and to date as 1st day of month and today's date
 
@@ -132,6 +136,7 @@ const PrimaryOrderDetails = () => {
   const [editingRow, setEditingRow] = useState(null);
   const [formData, setFormData] = useState(initialFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
+ 
 
 
   // Fetch distributor details on mount
@@ -362,7 +367,7 @@ const PrimaryOrderDetails = () => {
       </div>
     ),
   };
-  const allColumns = [...baseColumns, actionColumn];
+  const allColumns = isAdmin ? [...baseColumns, actionColumn]: baseColumns;
   const readOnlyKeys = new Set(['id', 'created_at', 'updated_at']);
 
   return (
@@ -380,10 +385,10 @@ const PrimaryOrderDetails = () => {
           <button onClick={handleExportExcel} style={styles.exportBtn}>
             <FaFileDownload /> Download Excel
           </button>
-          <label style={styles.importBtn}>
+          {/* <label style={styles.importBtn}>
             <FaFileUpload /> Upload Excel
             <input type="file" accept=".xlsx, .xls" onChange={handleImportExcel} hidden />
-          </label>
+          </label> */}
         </div>
       </div>
 
@@ -433,9 +438,9 @@ const PrimaryOrderDetails = () => {
       {/* TABLE CONTAINER */}
       <div style={styles.tableContainer}>
         <PrimaryOrdersSummaryTable data={data} columns={allColumns} />
-        <p style={styles.totalText}>
+        {/* <p style={styles.totalText}>
           Total Results: {data.length}
-        </p>
+        </p> */}
       </div>
 
       {/* CRUD Modal */}

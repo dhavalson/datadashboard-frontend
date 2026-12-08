@@ -8,12 +8,14 @@ import api from '../../api';
 export default function OrderForm({
   INITIAL_PRODUCTS = [],
   DISTRIBUTORS = [],
-  DISTRI_ALLOWED_GROUP = {},
+  // DISTRI_ALLOWED_GROUP = {},
   SIZES = [],
-  onSaveComplete
+  onSaveComplete,
+  selectedDistributor = null,
+  setSelectedDistributor = null
 }) {
   // Component States
-  const [selectedDistributor, setSelectedDistributor] = useState(null);
+  // const [selectedDistributor, setSelectedDistributor] = useState(null);
   const [orderCounter, setOrderCounter] = useState(1);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [quantities, setQuantities] = useState({});
@@ -27,6 +29,7 @@ export default function OrderForm({
   const { paddedCounter, sequenceLoading, error } = useSelector(
     (state) => state.primaryOrders || {}
   );
+  const { user } = useSelector((state) => state.auth || {});
 
   const dispatch = useDispatch();
 
@@ -51,79 +54,79 @@ export default function OrderForm({
   }, [orderCounter, paddedCounter]);
 
   // Memoized Unfiltered Products Matrix
-  const unfilteredProductsMatrix = useMemo(() => {
-    if (!selectedDistributor) return [];
+  // const unfilteredProductsMatrix = useMemo(() => {
+  //   if (!selectedDistributor) return [];
 
-    const allowedCategoriesRaw = selectedDistributor?.allowed_category || [];
-    const allowedGroupsForCurrentDist = (
-      Array.isArray(allowedCategoriesRaw)
-        ? allowedCategoriesRaw
-        : String(allowedCategoriesRaw).split(',')
-    )
-      .map((cat) => String(cat).trim().toLowerCase())
-      .filter(Boolean);
+  //   const allowedCategoriesRaw = selectedDistributor?.allowed_category || [];
+  //   const allowedGroupsForCurrentDist = (
+  //     Array.isArray(allowedCategoriesRaw)
+  //       ? allowedCategoriesRaw
+  //       : String(allowedCategoriesRaw).split(',')
+  //   )
+  //     .map((cat) => String(cat).trim().toLowerCase())
+  //     .filter(Boolean);
 
-    const productsArray = Array.isArray(INITIAL_PRODUCTS)
-      ? INITIAL_PRODUCTS
-      : INITIAL_PRODUCTS?.data || [];
+  //   const productsArray = Array.isArray(INITIAL_PRODUCTS)
+  //     ? INITIAL_PRODUCTS
+  //     : INITIAL_PRODUCTS?.data || [];
 
-    const rawFilteredRows = productsArray.filter((product) => {
-      const productPrimaryCat = String(product?.primary_category || '').trim().toLowerCase();
-      return (
-        allowedGroupsForCurrentDist.length === 0 ||
-        allowedGroupsForCurrentDist.includes(productPrimaryCat)
-      );
-    });
+  //   const rawFilteredRows = productsArray.filter((product) => {
+  //     const productPrimaryCat = String(product?.primary_category || '').trim().toLowerCase();
+  //     return (
+  //       allowedGroupsForCurrentDist.length === 0 ||
+  //       allowedGroupsForCurrentDist.includes(productPrimaryCat)
+  //     );
+  //   });
 
-    const groupedMatrixMap = {};
+  //   const groupedMatrixMap = {};
 
-    rawFilteredRows.forEach((row) => {
-      const groupKey = row.display_category;
+  //   rawFilteredRows.forEach((row) => {
+  //     const groupKey = row.display_category;
 
-      if (!groupedMatrixMap[groupKey]) {
-        groupedMatrixMap[groupKey] = {
-          id: groupKey,
-          srNo: Object.keys(groupedMatrixMap).length + 1,
-          productDivision: row.product_division || '',
-          primaryCategory: row.primary_category || '',
-          secondaryCategory: row.secondary_category || '',
-          displayCategory: row.display_category || '',
-          standardUnit: row.standard_unit || '',
-          hsnCode: row.hsn_code || '',
-          ptd: Number(row.ptd) || 0,
-          mrp: Number(row.mrp) || 0,
-          conversion_factor: row.standard_unit_conversion_factor || row.conversion_factor || 5,
-          colour: row.colour,
-          alternateCategory: row.alternate_category,
-          std_unit: row.standard_unit,
-          gst: row.gst,
-          sizeIdMap: {},
-          allowedSizes: [],
-          activeSizes: []
-        };
-      }
+  //     if (!groupedMatrixMap[groupKey]) {
+  //       groupedMatrixMap[groupKey] = {
+  //         id: groupKey,
+  //         srNo: Object.keys(groupedMatrixMap).length + 1,
+  //         productDivision: row.product_division || '',
+  //         primaryCategory: row.primary_category || '',
+  //         secondaryCategory: row.secondary_category || '',
+  //         displayCategory: row.display_category || '',
+  //         standardUnit: row.standard_unit || '',
+  //         hsnCode: row.hsn_code || '',
+  //         ptd: Number(row.ptd) || 0,
+  //         mrp: Number(row.mrp) || 0,
+  //         conversion_factor: row.standard_unit_conversion_factor || row.conversion_factor || 5,
+  //         colour: row.colour,
+  //         alternateCategory: row.alternate_category,
+  //         std_unit: row.standard_unit,
+  //         gst: row.gst,
+  //         sizeIdMap: {},
+  //         allowedSizes: [],
+  //         activeSizes: []
+  //       };
+  //     }
 
-      const sizeVariant = (row.variant || '').trim();
-      const variantKey = row.product_code || row.id;
+  //     const sizeVariant = (row.variant || '').trim();
+  //     const variantKey = row.product_code || row.id;
 
-      if (sizeVariant) {
-        groupedMatrixMap[groupKey].sizeIdMap[sizeVariant] = variantKey;
+  //     if (sizeVariant) {
+  //       groupedMatrixMap[groupKey].sizeIdMap[sizeVariant] = variantKey;
 
-        if (!groupedMatrixMap[groupKey].allowedSizes.includes(sizeVariant)) {
-          groupedMatrixMap[groupKey].allowedSizes.push(sizeVariant);
-        }
+  //       if (!groupedMatrixMap[groupKey].allowedSizes.includes(sizeVariant)) {
+  //         groupedMatrixMap[groupKey].allowedSizes.push(sizeVariant);
+  //       }
 
-        if (
-          row.status === 'Active' &&
-          !groupedMatrixMap[groupKey].activeSizes.includes(sizeVariant)
-        ) {
-          groupedMatrixMap[groupKey].activeSizes.push(sizeVariant);
-        }
-      }
-    });
+  //       if (
+  //         row.status === 'Active' &&
+  //         !groupedMatrixMap[groupKey].activeSizes.includes(sizeVariant)
+  //       ) {
+  //         groupedMatrixMap[groupKey].activeSizes.push(sizeVariant);
+  //       }
+  //     }
+  //   });
 
-    return Object.values(groupedMatrixMap);
-  }, [INITIAL_PRODUCTS, selectedDistributor]);
+  //   return Object.values(groupedMatrixMap);
+  // }, [INITIAL_PRODUCTS, selectedDistributor]);
 
   // Automatically select the first distributor ONLY once when DISTRIBUTORS loads
   // useEffect(() => {
@@ -133,6 +136,126 @@ export default function OrderForm({
   // }, [DISTRIBUTORS?.length, selectedDistributor]);
 
   // Initialize Quantities ONLY when INITIAL_PRODUCTS length changes
+  const normalizeCategoryList = (raw) => {
+  if (!raw) return [];
+  const items = Array.isArray(raw)
+    ? raw
+    : String(raw)
+        .replace(/[{}[\]"]/g, '')
+        .split(/[,|/]+/);
+
+  return items.map((cat) => String(cat).trim().toLowerCase()).filter(Boolean);
+};
+
+const matchesAllowedDistributorCategories = (product, allowedGroups) => {
+  if (!Array.isArray(allowedGroups) || allowedGroups.length === 0) {
+    return false;
+  }
+
+  const allowedSet = new Set(allowedGroups);
+  const prodCategories = normalizeCategoryList(product?.distributor_allowed_category);
+  return prodCategories.some((cat) => allowedSet.has(cat));
+};
+
+const buildGroupedMatrix = (rows, shouldApplyUiFilters = false) => {
+  const groupedMatrixMap = {};
+
+  rows.forEach((row) => {
+    if (shouldApplyUiFilters) {
+      const matchesSecondaryCategory = String(row?.secondary_category || '')
+        .toLowerCase()
+        .includes(String(filters?.secondary_category || '').toLowerCase());
+
+      const matchesDisplayCategory = String(row?.display_category || '')
+        .toLowerCase()
+        .includes(String(filters?.display_category || '').toLowerCase());
+
+      const matchesStandardUnit = String(row?.standard_unit || '')
+        .toLowerCase()
+        .includes(String(filters?.standard_unit || '').toLowerCase());
+
+      if (!matchesSecondaryCategory || !matchesDisplayCategory || !matchesStandardUnit) {
+        return;
+      }
+    }
+
+    const groupKey = row.display_category || row.product_name;
+    if (!groupKey) return;
+
+    if (!groupedMatrixMap[groupKey]) {
+      groupedMatrixMap[groupKey] = {
+        id: groupKey,
+        srNo: Object.keys(groupedMatrixMap).length + 1,
+        productDivision: row.product_division || '',
+        primaryCategory: row.primary_category || '',
+        secondaryCategory: row.secondary_category || '',
+        displayCategory: row.display_category || '',
+        standardUnit: row.standard_unit || '',
+        hsnCode: row.hsn_code || '',
+        ptd: Number(row.ptd) || 0,
+        mrp: Number(row.mrp) || 0,
+        conversion_factor: row.standard_unit_conversion_factor || row.conversion_factor || 5,
+        colour: row.colour,
+        alternateCategory: row.alternate_category,
+        std_unit: row.standard_unit,
+        gst: row.gst,
+        sizeIdMap: {},
+        allowedSizes: [],
+        activeSizes: [],
+      };
+    }
+
+    const sizeVariant = (row.variant || '').trim();
+    const variantKey = row.product_code || row.id;
+
+    if (sizeVariant) {
+      groupedMatrixMap[groupKey].sizeIdMap[sizeVariant] = variantKey;
+
+      if (!groupedMatrixMap[groupKey].allowedSizes.includes(sizeVariant)) {
+        groupedMatrixMap[groupKey].allowedSizes.push(sizeVariant);
+      }
+
+      if (
+        String(row.status || '').trim().toLowerCase() === 'active' &&
+        !groupedMatrixMap[groupKey].activeSizes.includes(sizeVariant)
+      ) {
+        groupedMatrixMap[groupKey].activeSizes.push(sizeVariant);
+      }
+    }
+  });
+
+  return Object.values(groupedMatrixMap);
+};
+
+const baseDistributorProducts = useMemo(() => {
+  if (!selectedDistributor) return [];
+
+  const allowedGroupsForCurrentDist = normalizeCategoryList(
+    selectedDistributor?.allowed_category
+  );
+
+  if (allowedGroupsForCurrentDist.length === 0) {
+    return [];
+  }
+
+  const productsArray = Array.isArray(INITIAL_PRODUCTS)
+    ? INITIAL_PRODUCTS
+    : INITIAL_PRODUCTS?.data || [];
+
+  return productsArray.filter((product) =>
+    matchesAllowedDistributorCategories(product, allowedGroupsForCurrentDist)
+  );
+}, [INITIAL_PRODUCTS, selectedDistributor]);
+
+const unfilteredProductsMatrix = useMemo(
+  () => buildGroupedMatrix(baseDistributorProducts, false),
+  [baseDistributorProducts]
+);
+
+const groupedProductsMatrix = useMemo(
+  () => buildGroupedMatrix(baseDistributorProducts, true),
+  [baseDistributorProducts, filters]
+);
   useEffect(() => {
     if (INITIAL_PRODUCTS.length > 0) {
       const initialQty = {};
@@ -145,96 +268,96 @@ export default function OrderForm({
   }, [INITIAL_PRODUCTS.length]);
 
   // Memoized Products Matrix mapped to productmaster schema
-  const groupedProductsMatrix = useMemo(() => {
-    if (!selectedDistributor) return [];
+  // const groupedProductsMatrix = useMemo(() => {
+  //   if (!selectedDistributor) return [];
 
-    const allowedCategoriesRaw = selectedDistributor?.allowed_category || [];
-    const allowedGroupsForCurrentDist = (
-      Array.isArray(allowedCategoriesRaw)
-        ? allowedCategoriesRaw
-        : String(allowedCategoriesRaw).split(',')
-    )
-      .map((cat) => String(cat).trim().toLowerCase())
-      .filter(Boolean);
+  //   const allowedCategoriesRaw = selectedDistributor?.allowed_category || [];
+  //   const allowedGroupsForCurrentDist = (
+  //     Array.isArray(allowedCategoriesRaw)
+  //       ? allowedCategoriesRaw
+  //       : String(allowedCategoriesRaw).split(',')
+  //   )
+  //     .map((cat) => String(cat).trim().toLowerCase())
+  //     .filter(Boolean);
 
-    const productsArray = Array.isArray(INITIAL_PRODUCTS)
-      ? INITIAL_PRODUCTS
-      : INITIAL_PRODUCTS?.data || [];
+  //   const productsArray = Array.isArray(INITIAL_PRODUCTS)
+  //     ? INITIAL_PRODUCTS
+  //     : INITIAL_PRODUCTS?.data || [];
 
-    const rawFilteredRows = productsArray.filter((product) => {
-      const productPrimaryCat = String(product?.primary_category || '').trim().toLowerCase();
-      const passesDistributorGuard =
-        allowedGroupsForCurrentDist.length === 0 ||
-        allowedGroupsForCurrentDist.includes(productPrimaryCat);
+  //   const rawFilteredRows = productsArray.filter((product) => {
+  //     const productPrimaryCat = String(product?.primary_category || '').trim().toLowerCase();
+  //     const passesDistributorGuard =
+  //       allowedGroupsForCurrentDist.length === 0 ||
+  //       allowedGroupsForCurrentDist.includes(productPrimaryCat);
 
-      const matchesSecondaryCategory = String(product?.secondary_category || '')
-        .toLowerCase()
-        .includes(String(filters?.secondary_category || '').toLowerCase());
+  //     const matchesSecondaryCategory = String(product?.secondary_category || '')
+  //       .toLowerCase()
+  //       .includes(String(filters?.secondary_category || '').toLowerCase());
 
-      const matchesDisplayCategory = String(product?.display_category || '')
-        .toLowerCase()
-        .includes(String(filters?.display_category || '').toLowerCase());
+  //     const matchesDisplayCategory = String(product?.display_category || '')
+  //       .toLowerCase()
+  //       .includes(String(filters?.display_category || '').toLowerCase());
 
-      const matchesStandardUnit = String(product?.standard_unit || '')
-        .toLowerCase()
-        .includes(String(filters?.standard_unit || '').toLowerCase());
+  //     const matchesStandardUnit = String(product?.standard_unit || '')
+  //       .toLowerCase()
+  //       .includes(String(filters?.standard_unit || '').toLowerCase());
 
-      return (
-        passesDistributorGuard &&
-        matchesSecondaryCategory &&
-        matchesDisplayCategory &&
-        matchesStandardUnit
-      );
-    });
+  //     return (
+  //       passesDistributorGuard &&
+  //       matchesSecondaryCategory &&
+  //       matchesDisplayCategory &&
+  //       matchesStandardUnit
+  //     );
+  //   });
 
-    const groupedMatrixMap = {};
+  //   const groupedMatrixMap = {};
 
-    rawFilteredRows.forEach((row) => {
-      const groupKey = row.display_category || row.product_name;
+  //   rawFilteredRows.forEach((row) => {
+  //     const groupKey = row.display_category || row.product_name;
 
-      if (!groupedMatrixMap[groupKey]) {
-        groupedMatrixMap[groupKey] = {
-          id: groupKey,
-          srNo: Object.keys(groupedMatrixMap).length + 1,
-          productDivision: row.product_division || '',
-          primaryCategory: row.primary_category || '',
-          secondaryCategory: row.secondary_category || '',
-          displayCategory: row.display_category || '',
-          standardUnit: row.standard_unit || '',
-          hsnCode: row.hsn_code || '',
-          ptd: Number(row.ptd) || 0,
-          mrp: Number(row.mrp) || 0,
-          conversion_factor: row.standard_unit_conversion_factor || row.conversion_factor || 5,
-          colour: row.colour,
-          alternateCategory: row.alternate_category,
-          std_unit: row.standard_unit,
-          sizeIdMap: {},
-          allowedSizes: [],
-          activeSizes: []
-        };
-      }
+  //     if (!groupedMatrixMap[groupKey]) {
+  //       groupedMatrixMap[groupKey] = {
+  //         id: groupKey,
+  //         srNo: Object.keys(groupedMatrixMap).length + 1,
+  //         productDivision: row.product_division || '',
+  //         primaryCategory: row.primary_category || '',
+  //         secondaryCategory: row.secondary_category || '',
+  //         displayCategory: row.display_category || '',
+  //         standardUnit: row.standard_unit || '',
+  //         hsnCode: row.hsn_code || '',
+  //         ptd: Number(row.ptd) || 0,
+  //         mrp: Number(row.mrp) || 0,
+  //         conversion_factor: row.standard_unit_conversion_factor || row.conversion_factor || 5,
+  //         colour: row.colour,
+  //         alternateCategory: row.alternate_category,
+  //         std_unit: row.standard_unit,
+  //         sizeIdMap: {},
+  //         allowedSizes: [],
+  //         activeSizes: []
+  //       };
+  //     }
 
-      const sizeVariant = (row.variant || '').trim();
-      const variantKey = row.product_code || row.id;
+  //     const sizeVariant = (row.variant || '').trim();
+  //     const variantKey = row.product_code || row.id;
 
-      if (sizeVariant) {
-        groupedMatrixMap[groupKey].sizeIdMap[sizeVariant] = variantKey;
+  //     if (sizeVariant) {
+  //       groupedMatrixMap[groupKey].sizeIdMap[sizeVariant] = variantKey;
 
-        if (!groupedMatrixMap[groupKey].allowedSizes.includes(sizeVariant)) {
-          groupedMatrixMap[groupKey].allowedSizes.push(sizeVariant);
-        }
+  //       if (!groupedMatrixMap[groupKey].allowedSizes.includes(sizeVariant)) {
+  //         groupedMatrixMap[groupKey].allowedSizes.push(sizeVariant);
+  //       }
 
-        if (
-          row.status === 'Active' &&
-          !groupedMatrixMap[groupKey].activeSizes.includes(sizeVariant)
-        ) {
-          groupedMatrixMap[groupKey].activeSizes.push(sizeVariant);
-        }
-      }
-    });
+  //       if (
+  //         row.status === 'Active' &&
+  //         !groupedMatrixMap[groupKey].activeSizes.includes(sizeVariant)
+  //       ) {
+  //         groupedMatrixMap[groupKey].activeSizes.push(sizeVariant);
+  //       }
+  //     }
+  //   });
 
-    return Object.values(groupedMatrixMap);
-  }, [filters, INITIAL_PRODUCTS, selectedDistributor]);
+  //   return Object.values(groupedMatrixMap);
+  // }, [filters, INITIAL_PRODUCTS, selectedDistributor]);
 
   // Reset search filters on distributor change
   useEffect(() => {
@@ -318,13 +441,14 @@ export default function OrderForm({
           const displayCategory = product.displayCategory || "";
           const ptd = Number(product.ptd) || 0;
           const mrp = Number(product.mrp) || 0;
-          const ptr = Number(product.ptr) || ptd;
+          const ptr = Number(product.ptr) || 0;
           const taxableValue = Number((ptd * qtyValue).toFixed(2));
           const gst = Number(product.gst || 0);
           const tax_value = Number((gst / 100 * taxableValue).toFixed(2));
           const total_value = Number((tax_value + taxableValue).toFixed(2));
 
           items.push({
+            user:user?.name,
             order_no: orderNumber,
             order_date: formattedDate,
             order_time: formattedTime,
@@ -1190,7 +1314,7 @@ cardContainer: {
     borderBottom: '1px solid #d1d5db',
     borderRight: '1px solid #d1d5db',
     fontSize: '12.5px',
-    padding: '8px 12px'
+    padding: '6px 10px'
   },
   qtyInput: {
     width: '100%',

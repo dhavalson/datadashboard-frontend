@@ -1,314 +1,50 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
 import * as XLSX from 'xlsx';
 import api from '../../api';
 
-const styles = {
-  outerWrapper: {
-    display: 'flex',
-    flexDirection: 'column',
-    width: '100%',
-    minWidth: 0,
-    backgroundColor: '#f3f4f6',
-    borderRadius: '8px',
-    padding: '3px',
-    boxSizing: 'border-box',
-  },
-  cardContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '3px',
-    width: '100%',
-    minWidth: 0,
-    backgroundColor: '#ffffff',
-    borderRadius: '8px',
-    padding: '1px',
-    border: '1px solid #e5e7eb',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
-    boxSizing: 'border-box',
-  },
-  headerGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(420px, 1.35fr) minmax(280px, 1fr)',
-    gap: '12px',
-    alignItems: 'stretch',
-  },
-  headerColLeft: {
-    display: 'grid',
-    gridTemplateRows: '1fr 1fr',
-    backgroundColor: '#ffffff',
-    borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    overflow: 'hidden',
-  },
-  distributorRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    padding: '6px 12px',
-    borderBottom: '1px solid #d1d5db',
-    backgroundColor: '#f9fafb',
-  },
-  distributorLabel: {
-    fontWeight: 800,
-    fontSize: '14px',
-    color: '#111827',
-    whiteSpace: 'nowrap',
-  },
-  distributorSelect: {
-    flex: 1,
-    minWidth: 0,
-    padding: '5px 8px',
-    borderRadius: '4px',
-    border: '1px solid #cbd5e1',
-    backgroundColor: '#ffffff',
-    fontSize: '14px',
-    fontWeight: 600,
-    color: '#111827',
-    outline: 'none',
-  },
-  metaSingleRow: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    alignItems: 'center',
-    fontSize: '13.5px',
-    backgroundColor: '#ffffff',
-  },
-  metaPair: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    padding: '6px 12px',
-    height: '100%',
-    borderRight: '1px solid #d1d5db',
-    overflow: 'hidden',
-    boxSizing: 'border-box',
-  },
-  metaPairLast: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-    padding: '6px 12px',
-    height: '100%',
-    overflow: 'hidden',
-    boxSizing: 'border-box',
-  },
-  metaLabel: {
-    fontWeight: 700,
-    color: '#1f2937',
-    whiteSpace: 'nowrap',
-  },
-  metaValue: {
-    color: '#111827',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-  headerColRight: {
-    display: 'grid',
-    gridTemplateRows: '1fr 1fr',
-    backgroundColor: '#F9E2CE',
-    borderRadius: '6px',
-    border: '1px solid #d1d5db',
-    overflow: 'hidden',
-  },
-  orderMetaRow: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    alignItems: 'center',
-    textAlign: 'center',
-    fontSize: '16px',
-    borderBottom: '1px solid #9ca3af',
-  },
-  orderMetaRowLast: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    alignItems: 'center',
-    textAlign: 'center',
-    fontSize: '16px',
-  },
-  orderMetaLabel: {
-    padding: '8px 10px',
-    fontWeight: 600,
-    color: '#111827',
-    borderRight: '1px solid #9ca3af',
-    height: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    boxSizing: 'border-box',
-  },
-  orderMetaValue: {
-    padding: '8px 10px',
-    fontWeight: 700,
-    color: '#111827',
-    height: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    whiteSpace: 'nowrap',
-    boxSizing: 'border-box',
-  },
-  summaryStrip: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: '10px',
-    padding: '8px 12px',
-    backgroundColor: '#fef9c3',
-    borderRadius: '6px',
-    border: '1px solid #fde047',
-  },
-  badgeBlack: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    backgroundColor: '#111827',
-    color: '#ffffff',
-    padding: '6px 12px',
-    borderRadius: '5px',
-    fontSize: '13px',
-    fontWeight: 600,
-  },
-  badgeSlate: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    backgroundColor: '#1e293b',
-    color: '#ffffff',
-    padding: '6px 12px',
-    borderRadius: '5px',
-    fontSize: '13px',
-    fontWeight: 600,
-  },
-  tableWrapper: {
-    width: '100%',
-    maxHeight: '58vh',
-    overflowX: 'auto',
-    overflowY: 'auto',
-    border: '1px solid #d1d5db',
-    borderRadius: '6px',
-  },
-  table: {
-    width: '100%',
-    minWidth: '960px',
-    borderCollapse: 'collapse',
-    fontSize: '13px',
-  },
-  thStickyRow1: {
-    position: 'sticky',
-    top: 0,
-    zIndex: 3,
-    backgroundColor: '#9cd3b5',
-    color: '#111827',
-    fontWeight: 700,
-    textAlign: 'center',
-  },
-  thStickyRow2: {
-    position: 'sticky',
-    top: '33px',
-    zIndex: 3,
-    backgroundColor: '#e6f4ea',
-    color: '#111827',
-    fontWeight: 700,
-    fontSize: '12px',
-  },
-  thStickyRow3: {
-    position: 'sticky',
-    top: '63px',
-    zIndex: 2,
-    backgroundColor: '#f9fafb',
-  },
-  filterInput: {
-    width: '100%',
-    padding: '5px 7px',
-    fontSize: '12px',
-    border: '1px solid #d1d5db',
-    borderRadius: '4px',
-    backgroundColor: '#ffffff',
-    color: '#111827',
-    boxSizing: 'border-box',
-  },
-  tdCell: {
-    padding: '6px 8px',
-    borderRight: '1px solid #e5e7eb',
-    fontSize: '12.5px',
-    verticalAlign: 'middle',
-  },
-  qtyInput: {
-    width: '100%',
-    minWidth: '34px',
-    padding: '4px 3px',
-    textAlign: 'center',
-    fontSize: '12.5px',
-    fontWeight: 600,
-    border: '1px solid #cbd5e1',
-    borderRadius: '3px',
-    backgroundColor: '#ffffff',
-    color: '#111827',
-    boxSizing: 'border-box',
-  },
-  actionPanel: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: '10px',
-    paddingTop: '6px',
-  },
-  btnPreview: {
-    backgroundColor: '#334155',
-    color: '#ffffff',
-    padding: '8px 16px',
-    borderRadius: '5px',
-    border: 'none',
-    fontSize: '13px',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  btnSave: {
-    backgroundColor: '#059669',
-    color: '#ffffff',
-    padding: '8px 18px',
-    borderRadius: '5px',
-    border: 'none',
-    fontSize: '13px',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  modalOverlay: {
-    position: 'fixed',
-    inset: 0,
-    zIndex: 9998,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '16px',
-  },
-  modalContent: {
-    backgroundColor: '#ffffff',
-    borderRadius: '8px',
-    width: '100%',
-    maxWidth: '960px',
-    overflow: 'hidden',
-    boxShadow: '0 20px 35px rgba(0, 0, 0, 0.25)',
-  },
-  closeBtn: {
-    backgroundColor: 'transparent',
-    color: '#ffffff',
-    border: 'none',
-    fontSize: '18px',
-    fontWeight: 700,
-    cursor: 'pointer',
-    padding: '0 6px',
-  },
+const cleanCategoryToken = (val) =>
+  String(val ?? '')
+    .replace(/[{}[\]"]/g, '')
+    .trim()
+    .toLowerCase();
+
+const parseCategoryTokens = (rawValue) => {
+  if (rawValue == null) return [];
+
+  if (Array.isArray(rawValue)) {
+    return rawValue.flatMap((entry) => parseCategoryTokens(entry));
+  }
+
+  if (typeof rawValue === 'string') {
+    const trimmed = rawValue.trim();
+    if (!trimmed) return [];
+
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return parseCategoryTokens(parsed);
+      } catch {
+        // Fall through to delimiter split
+      }
+    }
+
+    return trimmed
+      .replace(/^\{|\}$/g, '')
+      .split(/[,|/]+/)
+      .map(cleanCategoryToken)
+      .filter(Boolean);
+  }
+
+  const single = cleanCategoryToken(rawValue);
+  return single ? [single] : [];
 };
 
 export default function OrderFormToEditOrder({
   INITIAL_PRODUCTS = [],
   DISTRIBUTORS = [],
-  SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL'],
+  SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '5XL', 'One Size'],
   initialOrderData = null,
   onSaveComplete,
   orderNo,
@@ -328,6 +64,7 @@ export default function OrderFormToEditOrder({
     display_category: '',
     standard_unit: '',
   });
+  const { user } = useSelector((state) => state.auth || {});
 
   const activeOrderNo = orderNo || initialOrderData?.order_no || '';
 
@@ -434,7 +171,7 @@ export default function OrderFormToEditOrder({
           distributor_name: initialOrderData.distributor_name || '',
           gst_no: initialOrderData.gst_no || '',
           territory: initialOrderData.territory || '',
-          allowed_category: [],
+          // allowed_category: [],
         }
       );
     }
@@ -447,85 +184,171 @@ export default function OrderFormToEditOrder({
     setFilters({ secondary_category: '', display_category: '', standard_unit: '' });
   }, [selectedDistributor]);
 
-  const buildMatrix = (applyFilters = false) => {
-    if (!selectedDistributor) return [];
+  // const buildMatrix = (applyFilters = false) => {
+  //   if (!selectedDistributor) return [];
 
-    const allowedRaw = selectedDistributor?.allowed_category || [];
-    const allowedGroups = (
-      Array.isArray(allowedRaw) ? allowedRaw : String(allowedRaw).split(',')
-    )
-      .map((c) => String(c).trim().toLowerCase())
-      .filter(Boolean);
+  //   const allowedRaw = selectedDistributor?.allowed_category || [];
+  //   const allowedGroups = (
+  //     Array.isArray(allowedRaw) ? allowedRaw : String(allowedRaw).split(',')
+  //   )
+  //     .map((c) => String(c).trim().toLowerCase())
+  //     .filter(Boolean);
 
-    const productsArray = Array.isArray(INITIAL_PRODUCTS)
-      ? INITIAL_PRODUCTS
-      : INITIAL_PRODUCTS?.data || [];
+  //   const productsArray = Array.isArray(INITIAL_PRODUCTS)
+  //     ? INITIAL_PRODUCTS
+  //     : INITIAL_PRODUCTS?.data || [];
 
-    const filteredRows = productsArray.filter((product) => {
-      const primaryCat = String(product?.primary_category || '').trim().toLowerCase();
-      const passesCategory =
-        allowedGroups.length === 0 || allowedGroups.includes(primaryCat);
+  //   const filteredRows = productsArray.filter((product) => {
+  //     const primaryCat = String(product?.primary_category || '').trim().toLowerCase();
+  //     const passesCategory =
+  //       allowedGroups.length === 0 || allowedGroups.includes(primaryCat);
 
-      if (!applyFilters) return passesCategory;
+  //     if (!applyFilters) return passesCategory;
 
-      const matchesSec = String(product?.secondary_category || '')
-        .toLowerCase()
-        .includes(filters.secondary_category.toLowerCase());
-      const matchesDisp = String(product?.display_category || '')
-        .toLowerCase()
-        .includes(filters.display_category.toLowerCase());
-      const matchesUnit = String(product?.standard_unit || '')
-        .toLowerCase()
-        .includes(filters.standard_unit.toLowerCase());
+  //     const matchesSec = String(product?.secondary_category || '')
+  //       .toLowerCase()
+  //       .includes(filters.secondary_category.toLowerCase());
+  //     const matchesDisp = String(product?.display_category || '')
+  //       .toLowerCase()
+  //       .includes(filters.display_category.toLowerCase());
+  //     const matchesUnit = String(product?.standard_unit || '')
+  //       .toLowerCase()
+  //       .includes(filters.standard_unit.toLowerCase());
 
-      return passesCategory && matchesSec && matchesDisp && matchesUnit;
-    });
+  //     return passesCategory && matchesSec && matchesDisp && matchesUnit;
+  //   });
 
-    const map = {};
-    filteredRows.forEach((row) => {
-      const key = row.display_category || row.product_name;
-      if (!map[key]) {
-        map[key] = {
-          id: key,
-          srNo: Object.keys(map).length + 1,
-          secondaryCategory: row.secondary_category || '',
-          displayCategory: row.display_category || '',
-          standardUnit: row.standard_unit || '',
-          std_unit: row.standard_unit || '',
-          ptd: Number(row.ptd) || 0,
-          mrp: Number(row.mrp) || 0,
-          ptr: Number(row.ptr) || Number(row.ptd) || 0,
-          gst: Number(row.gst) || 0,
-          conversion_factor: Number(row.standard_unit_conversion_factor || row.conversion_factor) || 5,
-          sizeIdMap: {},
-          allowedSizes: [],
-          activeSizes: [],
-        };
+  //   const map = {};
+  //   filteredRows.forEach((row) => {
+  //     const key = row.display_category || row.product_name;
+  //     if (!map[key]) {
+  //       map[key] = {
+  //         id: key,
+  //         srNo: Object.keys(map).length + 1,
+  //         secondaryCategory: row.secondary_category || '',
+  //         displayCategory: row.display_category || '',
+  //         standardUnit: row.standard_unit || '',
+  //         std_unit: row.standard_unit || '',
+  //         ptd: Number(row.ptd) || 0,
+  //         mrp: Number(row.mrp) || 0,
+  //         ptr: Number(row.ptr) || Number(row.ptd) || 0,
+  //         gst: Number(row.gst) || 0,
+  //         conversion_factor: Number(row.standard_unit_conversion_factor || row.conversion_factor) || 5,
+  //         sizeIdMap: {},
+  //         allowedSizes: [],
+  //         activeSizes: [],
+  //       };
+  //     }
+
+  //     const size = (row.variant || '').trim();
+  //     const variantKey = row.product_code || row.id;
+  //     if (size && variantKey) {
+  //       map[key].sizeIdMap[size] = variantKey;
+  //       if (!map[key].allowedSizes.includes(size)) map[key].allowedSizes.push(size);
+  //       if (row.status === 'Active' && !map[key].activeSizes.includes(size)) {
+  //         map[key].activeSizes.push(size);
+  //       }
+  //     }
+  //   });
+
+  //   return Object.values(map);
+  // };
+
+  // const unfilteredProductsMatrix = useMemo(
+  //   () => buildMatrix(false),
+  //   [INITIAL_PRODUCTS, selectedDistributor]
+  // );
+
+  // const groupedProductsMatrix = useMemo(
+  //   () => buildMatrix(true),
+  //   [INITIAL_PRODUCTS, selectedDistributor, filters]
+  // );
+const buildMatrix = (applyFilters = false) => {
+  if (!selectedDistributor) return [];
+
+  const allowedGroups = parseCategoryTokens(selectedDistributor?.allowed_category);
+  if (allowedGroups.length === 0) return [];
+
+  const allowedSet = new Set(allowedGroups);
+  const productsArray = Array.isArray(INITIAL_PRODUCTS)
+    ? INITIAL_PRODUCTS
+    : INITIAL_PRODUCTS?.data || [];
+
+  const filteredRows = productsArray.filter((product) => {
+    const isActive =
+      String(product?.status ?? '').trim().toLowerCase() === 'active';
+    if (!isActive) return false;
+
+    const prodCategories = parseCategoryTokens(product?.distributor_allowed_category);
+    const passesCategory = prodCategories.some((cat) => allowedSet.has(cat));
+    if (!passesCategory) return false;
+
+    if (!applyFilters) return true;
+
+    const matchesSec = String(product?.secondary_category || '')
+      .toLowerCase()
+      .includes(filters.secondary_category.toLowerCase());
+    const matchesDisp = String(product?.display_category || '')
+      .toLowerCase()
+      .includes(filters.display_category.toLowerCase());
+    const matchesUnit = String(product?.standard_unit || '')
+      .toLowerCase()
+      .includes(filters.standard_unit.toLowerCase());
+
+    return matchesSec && matchesDisp && matchesUnit;
+  });
+
+  const map = {};
+  filteredRows.forEach((row) => {
+    const key = row.display_category || row.product_name;
+    if (!key) return;
+
+    if (!map[key]) {
+      map[key] = {
+        id: key,
+        srNo: Object.keys(map).length + 1,
+        secondaryCategory: row.secondary_category || '',
+        displayCategory: row.display_category || '',
+        standardUnit: row.standard_unit || '',
+        std_unit: row.standard_unit || '',
+        ptd: Number(row.ptd) || 0,
+        mrp: Number(row.mrp) || 0,
+        ptr: Number(row.ptr) || Number(row.ptd) || 0,
+        gst: Number(row.gst) || 0,
+        conversion_factor:
+          Number(row.standard_unit_conversion_factor || row.conversion_factor) || 5,
+        sizeIdMap: {},
+        allowedSizes: [],
+        activeSizes: [],
+      };
+    }
+
+    const size = (row.variant || '').trim();
+    const variantKey = row.product_code || row.id;
+    if (size && variantKey) {
+      map[key].sizeIdMap[size] = variantKey;
+      if (!map[key].allowedSizes.includes(size)) map[key].allowedSizes.push(size);
+      if (
+        String(row.status || '').trim().toLowerCase() === 'active' &&
+        !map[key].activeSizes.includes(size)
+      ) {
+        map[key].activeSizes.push(size);
       }
+    }
+  });
 
-      const size = (row.variant || '').trim();
-      const variantKey = row.product_code || row.id;
-      if (size && variantKey) {
-        map[key].sizeIdMap[size] = variantKey;
-        if (!map[key].allowedSizes.includes(size)) map[key].allowedSizes.push(size);
-        if (row.status === 'Active' && !map[key].activeSizes.includes(size)) {
-          map[key].activeSizes.push(size);
-        }
-      }
-    });
+  return Object.values(map);
+};
 
-    return Object.values(map);
-  };
+const unfilteredProductsMatrix = useMemo(
+  () => buildMatrix(false),
+  [INITIAL_PRODUCTS, selectedDistributor]
+);
 
-  const unfilteredProductsMatrix = useMemo(
-    () => buildMatrix(false),
-    [INITIAL_PRODUCTS, selectedDistributor]
-  );
-
-  const groupedProductsMatrix = useMemo(
-    () => buildMatrix(true),
-    [INITIAL_PRODUCTS, selectedDistributor, filters]
-  );
+const groupedProductsMatrix = useMemo(
+  () => buildMatrix(true),
+  [INITIAL_PRODUCTS, selectedDistributor, filters]
+);
 
   const todayDate = useMemo(() => {
     const d = new Date();
@@ -590,6 +413,7 @@ export default function OrderFormToEditOrder({
           const totalValue = Number((taxableValue + taxValue).toFixed(2));
 
           items.push({
+            user:user?.name,
             order_no: activeOrderNo,
             order_date: formattedDate,
             order_time: formattedTime,
@@ -1065,3 +889,305 @@ export default function OrderFormToEditOrder({
     </div>
   );
 }
+
+const styles = {
+  outerWrapper: {
+    display: 'flex',
+    flexDirection: 'column',
+    width: '100%',
+    minWidth: 0,
+    backgroundColor: '#f3f4f6',
+    borderRadius: '8px',
+    padding: '3px',
+    boxSizing: 'border-box',
+  },
+  cardContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '3px',
+    width: '100%',
+    minWidth: 0,
+    backgroundColor: '#ffffff',
+    borderRadius: '8px',
+    padding: '1px',
+    border: '1px solid #e5e7eb',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+    boxSizing: 'border-box',
+  },
+  headerGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(420px, 1.35fr) minmax(280px, 1fr)',
+    gap: '12px',
+    alignItems: 'stretch',
+  },
+  headerColLeft: {
+    display: 'grid',
+    gridTemplateRows: '1fr 1fr',
+    backgroundColor: '#ffffff',
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    overflow: 'hidden',
+  },
+  distributorRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '6px 12px',
+    borderBottom: '1px solid #d1d5db',
+    backgroundColor: '#f9fafb',
+  },
+  distributorLabel: {
+    fontWeight: 800,
+    fontSize: '14px',
+    color: '#111827',
+    whiteSpace: 'nowrap',
+  },
+  distributorSelect: {
+    flex: 1,
+    minWidth: 0,
+    padding: '5px 8px',
+    borderRadius: '4px',
+    border: '1px solid #cbd5e1',
+    backgroundColor: '#ffffff',
+    fontSize: '14px',
+    fontWeight: 600,
+    color: '#111827',
+    outline: 'none',
+  },
+  metaSingleRow: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    alignItems: 'center',
+    fontSize: '13.5px',
+    backgroundColor: '#ffffff',
+  },
+  metaPair: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '6px 12px',
+    height: '100%',
+    borderRight: '1px solid #d1d5db',
+    overflow: 'hidden',
+    boxSizing: 'border-box',
+  },
+  metaPairLast: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '6px 12px',
+    height: '100%',
+    overflow: 'hidden',
+    boxSizing: 'border-box',
+  },
+  metaLabel: {
+    fontWeight: 700,
+    color: '#1f2937',
+    whiteSpace: 'nowrap',
+  },
+  metaValue: {
+    color: '#111827',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  headerColRight: {
+    display: 'grid',
+    gridTemplateRows: '1fr 1fr',
+    backgroundColor: '#F9E2CE',
+    borderRadius: '6px',
+    border: '1px solid #d1d5db',
+    overflow: 'hidden',
+  },
+  orderMetaRow: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    alignItems: 'center',
+    textAlign: 'center',
+    fontSize: '16px',
+    borderBottom: '1px solid #9ca3af',
+  },
+  orderMetaRowLast: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    alignItems: 'center',
+    textAlign: 'center',
+    fontSize: '16px',
+  },
+  orderMetaLabel: {
+    padding: '8px 10px',
+    fontWeight: 600,
+    color: '#111827',
+    borderRight: '1px solid #9ca3af',
+    height: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxSizing: 'border-box',
+  },
+  orderMetaValue: {
+    padding: '8px 10px',
+    fontWeight: 700,
+    color: '#111827',
+    height: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    whiteSpace: 'nowrap',
+    boxSizing: 'border-box',
+  },
+  summaryStrip: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '8px 12px',
+    backgroundColor: '#fef9c3',
+    borderRadius: '6px',
+    border: '1px solid #fde047',
+  },
+  badgeBlack: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    backgroundColor: '#111827',
+    color: '#ffffff',
+    padding: '6px 12px',
+    borderRadius: '5px',
+    fontSize: '13px',
+    fontWeight: 600,
+  },
+  badgeSlate: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    backgroundColor: '#1e293b',
+    color: '#ffffff',
+    padding: '6px 12px',
+    borderRadius: '5px',
+    fontSize: '13px',
+    fontWeight: 600,
+  },
+  tableWrapper: {
+    width: '100%',
+    maxHeight: '58vh',
+    overflowX: 'auto',
+    overflowY: 'auto',
+    border: '1px solid #d1d5db',
+    borderRadius: '6px',
+  },
+  table: {
+    width: '100%',
+    minWidth: '960px',
+    borderCollapse: 'collapse',
+    fontSize: '13px',
+  },
+  thStickyRow1: {
+    position: 'sticky',
+    top: 0,
+    zIndex: 3,
+    backgroundColor: '#9cd3b5',
+    color: '#111827',
+    fontWeight: 700,
+    textAlign: 'center',
+  },
+  thStickyRow2: {
+    position: 'sticky',
+    top: '33px',
+    zIndex: 3,
+    backgroundColor: '#e6f4ea',
+    color: '#111827',
+    fontWeight: 700,
+    fontSize: '12px',
+  },
+  thStickyRow3: {
+    position: 'sticky',
+    top: '63px',
+    zIndex: 2,
+    backgroundColor: '#f9fafb',
+  },
+  filterInput: {
+    width: '100%',
+    padding: '5px 7px',
+    fontSize: '12px',
+    border: '1px solid #d1d5db',
+    borderRadius: '4px',
+    backgroundColor: '#ffffff',
+    color: '#111827',
+    boxSizing: 'border-box',
+  },
+  tdCell: {
+    padding: '6px 8px',
+    borderRight: '1px solid #e5e7eb',
+    fontSize: '12.5px',
+    verticalAlign: 'middle',
+  },
+  qtyInput: {
+    width: '100%',
+    minWidth: '34px',
+    padding: '4px 3px',
+    textAlign: 'center',
+    fontSize: '12.5px',
+    fontWeight: 600,
+    border: '1px solid #cbd5e1',
+    borderRadius: '3px',
+    backgroundColor: '#ffffff',
+    color: '#111827',
+    boxSizing: 'border-box',
+  },
+  actionPanel: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: '10px',
+    paddingTop: '6px',
+  },
+  btnPreview: {
+    backgroundColor: '#334155',
+    color: '#ffffff',
+    padding: '8px 16px',
+    borderRadius: '5px',
+    border: 'none',
+    fontSize: '13px',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  btnSave: {
+    backgroundColor: '#059669',
+    color: '#ffffff',
+    padding: '8px 18px',
+    borderRadius: '5px',
+    border: 'none',
+    fontSize: '13px',
+    fontWeight: 600,
+    cursor: 'pointer',
+  },
+  modalOverlay: {
+    position: 'fixed',
+    inset: 0,
+    zIndex: 9998,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '16px',
+  },
+  modalContent: {
+    backgroundColor: '#ffffff',
+    borderRadius: '8px',
+    width: '100%',
+    maxWidth: '960px',
+    overflow: 'hidden',
+    boxShadow: '0 20px 35px rgba(0, 0, 0, 0.25)',
+  },
+  closeBtn: {
+    backgroundColor: 'transparent',
+    color: '#ffffff',
+    border: 'none',
+    fontSize: '18px',
+    fontWeight: 700,
+    cursor: 'pointer',
+    padding: '0 6px',
+  },
+};
