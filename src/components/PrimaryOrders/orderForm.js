@@ -137,125 +137,125 @@ export default function OrderForm({
 
   // Initialize Quantities ONLY when INITIAL_PRODUCTS length changes
   const normalizeCategoryList = (raw) => {
-  if (!raw) return [];
-  const items = Array.isArray(raw)
-    ? raw
-    : String(raw)
+    if (!raw) return [];
+    const items = Array.isArray(raw)
+      ? raw
+      : String(raw)
         .replace(/[{}[\]"]/g, '')
         .split(/[,|/]+/);
 
-  return items.map((cat) => String(cat).trim().toLowerCase()).filter(Boolean);
-};
+    return items.map((cat) => String(cat).trim().toLowerCase()).filter(Boolean);
+  };
 
-const matchesAllowedDistributorCategories = (product, allowedGroups) => {
-  if (!Array.isArray(allowedGroups) || allowedGroups.length === 0) {
-    return false;
-  }
-
-  const allowedSet = new Set(allowedGroups);
-  const prodCategories = normalizeCategoryList(product?.distributor_allowed_category);
-  return prodCategories.some((cat) => allowedSet.has(cat));
-};
-
-const buildGroupedMatrix = (rows, shouldApplyUiFilters = false) => {
-  const groupedMatrixMap = {};
-
-  rows.forEach((row) => {
-    if (shouldApplyUiFilters) {
-      const matchesSecondaryCategory = String(row?.secondary_category || '')
-        .toLowerCase()
-        .includes(String(filters?.secondary_category || '').toLowerCase());
-
-      const matchesDisplayCategory = String(row?.display_category || '')
-        .toLowerCase()
-        .includes(String(filters?.display_category || '').toLowerCase());
-
-      const matchesStandardUnit = String(row?.standard_unit || '')
-        .toLowerCase()
-        .includes(String(filters?.standard_unit || '').toLowerCase());
-
-      if (!matchesSecondaryCategory || !matchesDisplayCategory || !matchesStandardUnit) {
-        return;
-      }
+  const matchesAllowedDistributorCategories = (product, allowedGroups) => {
+    if (!Array.isArray(allowedGroups) || allowedGroups.length === 0) {
+      return false;
     }
 
-    const groupKey = row.display_category || row.product_name;
-    if (!groupKey) return;
+    const allowedSet = new Set(allowedGroups);
+    const prodCategories = normalizeCategoryList(product?.distributor_allowed_category);
+    return prodCategories.some((cat) => allowedSet.has(cat));
+  };
 
-    if (!groupedMatrixMap[groupKey]) {
-      groupedMatrixMap[groupKey] = {
-        id: groupKey,
-        srNo: Object.keys(groupedMatrixMap).length + 1,
-        productDivision: row.product_division || '',
-        primaryCategory: row.primary_category || '',
-        secondaryCategory: row.secondary_category || '',
-        displayCategory: row.display_category || '',
-        standardUnit: row.standard_unit || '',
-        hsnCode: row.hsn_code || '',
-        ptd: Number(row.ptd) || 0,
-        mrp: Number(row.mrp) || 0,
-        conversion_factor: row.standard_unit_conversion_factor || row.conversion_factor || 5,
-        colour: row.colour,
-        alternateCategory: row.alternate_category,
-        std_unit: row.standard_unit,
-        gst: row.gst,
-        sizeIdMap: {},
-        allowedSizes: [],
-        activeSizes: [],
-      };
-    }
+  const buildGroupedMatrix = (rows, shouldApplyUiFilters = false) => {
+    const groupedMatrixMap = {};
 
-    const sizeVariant = (row.variant || '').trim();
-    const variantKey = row.product_code || row.id;
+    rows.forEach((row) => {
+      if (shouldApplyUiFilters) {
+        const matchesSecondaryCategory = String(row?.secondary_category || '')
+          .toLowerCase()
+          .includes(String(filters?.secondary_category || '').toLowerCase());
 
-    if (sizeVariant) {
-      groupedMatrixMap[groupKey].sizeIdMap[sizeVariant] = variantKey;
+        const matchesDisplayCategory = String(row?.display_category || '')
+          .toLowerCase()
+          .includes(String(filters?.display_category || '').toLowerCase());
 
-      if (!groupedMatrixMap[groupKey].allowedSizes.includes(sizeVariant)) {
-        groupedMatrixMap[groupKey].allowedSizes.push(sizeVariant);
+        const matchesStandardUnit = String(row?.standard_unit || '')
+          .toLowerCase()
+          .includes(String(filters?.standard_unit || '').toLowerCase());
+
+        if (!matchesSecondaryCategory || !matchesDisplayCategory || !matchesStandardUnit) {
+          return;
+        }
       }
 
-      if (
-        String(row.status || '').trim().toLowerCase() === 'active' &&
-        !groupedMatrixMap[groupKey].activeSizes.includes(sizeVariant)
-      ) {
-        groupedMatrixMap[groupKey].activeSizes.push(sizeVariant);
+      const groupKey = row.display_category || row.product_name;
+      if (!groupKey) return;
+
+      if (!groupedMatrixMap[groupKey]) {
+        groupedMatrixMap[groupKey] = {
+          id: groupKey,
+          srNo: Object.keys(groupedMatrixMap).length + 1,
+          productDivision: row.product_division || '',
+          primaryCategory: row.primary_category || '',
+          secondaryCategory: row.secondary_category || '',
+          displayCategory: row.display_category || '',
+          standardUnit: row.standard_unit || '',
+          hsnCode: row.hsn_code || '',
+          ptd: Number(row.ptd) || 0,
+          mrp: Number(row.mrp) || 0,
+          conversion_factor: row.standard_unit_conversion_factor || row.conversion_factor || 5,
+          colour: row.colour,
+          alternateCategory: row.alternate_category,
+          std_unit: row.standard_unit,
+          gst: row.gst,
+          sizeIdMap: {},
+          allowedSizes: [],
+          activeSizes: [],
+        };
       }
+
+      const sizeVariant = (row.variant || '').trim();
+      const variantKey = row.product_code || row.id;
+
+      if (sizeVariant) {
+        groupedMatrixMap[groupKey].sizeIdMap[sizeVariant] = variantKey;
+
+        if (!groupedMatrixMap[groupKey].allowedSizes.includes(sizeVariant)) {
+          groupedMatrixMap[groupKey].allowedSizes.push(sizeVariant);
+        }
+
+        if (
+          String(row.status || '').trim().toLowerCase() === 'active' &&
+          !groupedMatrixMap[groupKey].activeSizes.includes(sizeVariant)
+        ) {
+          groupedMatrixMap[groupKey].activeSizes.push(sizeVariant);
+        }
+      }
+    });
+
+    return Object.values(groupedMatrixMap);
+  };
+
+  const baseDistributorProducts = useMemo(() => {
+    if (!selectedDistributor) return [];
+
+    const allowedGroupsForCurrentDist = normalizeCategoryList(
+      selectedDistributor?.allowed_category
+    );
+
+    if (allowedGroupsForCurrentDist.length === 0) {
+      return [];
     }
-  });
 
-  return Object.values(groupedMatrixMap);
-};
+    const productsArray = Array.isArray(INITIAL_PRODUCTS)
+      ? INITIAL_PRODUCTS
+      : INITIAL_PRODUCTS?.data || [];
 
-const baseDistributorProducts = useMemo(() => {
-  if (!selectedDistributor) return [];
+    return productsArray.filter((product) =>
+      matchesAllowedDistributorCategories(product, allowedGroupsForCurrentDist)
+    );
+  }, [INITIAL_PRODUCTS, selectedDistributor]);
 
-  const allowedGroupsForCurrentDist = normalizeCategoryList(
-    selectedDistributor?.allowed_category
+  const unfilteredProductsMatrix = useMemo(
+    () => buildGroupedMatrix(baseDistributorProducts, false),
+    [baseDistributorProducts]
   );
 
-  if (allowedGroupsForCurrentDist.length === 0) {
-    return [];
-  }
-
-  const productsArray = Array.isArray(INITIAL_PRODUCTS)
-    ? INITIAL_PRODUCTS
-    : INITIAL_PRODUCTS?.data || [];
-
-  return productsArray.filter((product) =>
-    matchesAllowedDistributorCategories(product, allowedGroupsForCurrentDist)
+  const groupedProductsMatrix = useMemo(
+    () => buildGroupedMatrix(baseDistributorProducts, true),
+    [baseDistributorProducts, filters]
   );
-}, [INITIAL_PRODUCTS, selectedDistributor]);
-
-const unfilteredProductsMatrix = useMemo(
-  () => buildGroupedMatrix(baseDistributorProducts, false),
-  [baseDistributorProducts]
-);
-
-const groupedProductsMatrix = useMemo(
-  () => buildGroupedMatrix(baseDistributorProducts, true),
-  [baseDistributorProducts, filters]
-);
   useEffect(() => {
     if (INITIAL_PRODUCTS.length > 0) {
       const initialQty = {};
@@ -448,7 +448,7 @@ const groupedProductsMatrix = useMemo(
           const total_value = Number((tax_value + taxableValue).toFixed(2));
 
           items.push({
-            user:user?.name,
+            user: user?.name,
             order_no: orderNumber,
             order_date: formattedDate,
             order_time: formattedTime,
@@ -587,80 +587,80 @@ const groupedProductsMatrix = useMemo(
 
   return (
     <div style={{ ...styles.outerWrapper, position: 'relative' }}>
-  <div
-    style={{
-      ...styles.cardContainer,
-      opacity: isSaving ? 0.65 : 1,
-      pointerEvents: isSaving ? 'none' : 'auto',
-      userSelect: isSaving ? 'none' : 'auto',
-    }}
-    aria-busy={isSaving}
-  >
-    {/* COMPACT DISTRIBUTOR & ORDER HEADER */}
-    <div style={styles.headerGrid}>
-      {/* Left Card: Row 1 = Distributor Name + Select; Row 2 = GST Number + Territory */}
-      <div style={styles.headerColLeft}>
-        <div style={styles.distributorRow}>
-          <label style={styles.distributorLabel}>Distributor Name:</label>
-          <select
-            style={styles.distributorSelect}
-            disabled={isSaving}
-            value={selectedDistributor?.distributor_name || ''}
-            onChange={(e) =>
-              setSelectedDistributor(
-                DISTRIBUTORS.find((d) => d.distributor_name === e.target.value) || null
-              )
-            }
-          >
-            <option value="" disabled>Select Distributor</option>
-            {DISTRIBUTORS.map((d) => (
-              <option key={d.id || d.distributor_code} value={d.distributor_name}>
-                {d.distributor_name}
-              </option>
-            ))}
-          </select>
+      <div
+        style={{
+          ...styles.cardContainer,
+          opacity: isSaving ? 0.65 : 1,
+          pointerEvents: isSaving ? 'none' : 'auto',
+          userSelect: isSaving ? 'none' : 'auto',
+        }}
+        aria-busy={isSaving}
+      >
+        {/* COMPACT DISTRIBUTOR & ORDER HEADER */}
+        <div style={styles.headerGrid}>
+          {/* Left Card: Row 1 = Distributor Name + Select; Row 2 = GST Number + Territory */}
+          <div style={styles.headerColLeft}>
+            <div style={styles.distributorRow}>
+              <label style={styles.distributorLabel}>Distributor Name:</label>
+              <select
+                style={styles.distributorSelect}
+                disabled={isSaving}
+                value={selectedDistributor?.distributor_name || ''}
+                onChange={(e) =>
+                  setSelectedDistributor(
+                    DISTRIBUTORS.find((d) => d.distributor_name === e.target.value) || null
+                  )
+                }
+              >
+                <option value="" disabled>Select Distributor</option>
+                {DISTRIBUTORS.map((d) => (
+                  <option key={d.id || d.distributor_code} value={d.distributor_name}>
+                    {d.distributor_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={styles.metaSingleRow}>
+              <div style={styles.metaPair}>
+                <span style={styles.metaLabel}>GST Number:</span>
+                <span style={styles.metaValue}>{selectedDistributor?.gst_no || '-'}</span>
+              </div>
+              <div style={styles.metaPairLast}>
+                <span style={styles.metaLabel}>Territory:</span>
+                <span style={styles.metaValue}>{selectedDistributor?.territory || '-'}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Card: Order Date & Order Number (2 rows matching left card height) */}
+          <div style={styles.headerColRight}>
+            <div style={styles.orderMetaRow}>
+              <div style={styles.orderMetaLabel}>Order Date:</div>
+              <div style={styles.orderMetaValue}>{todayDate}</div>
+            </div>
+            <div style={styles.orderMetaRowLast}>
+              <div style={styles.orderMetaLabel}>Order Number:</div>
+              <div style={styles.orderMetaValue}>
+                {sequenceLoading ? 'Loading sequence...' : orderNumber}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div style={styles.metaSingleRow}>
-          <div style={styles.metaPair}>
-            <span style={styles.metaLabel}>GST Number:</span>
-            <span style={styles.metaValue}>{selectedDistributor?.gst_no || '-'}</span>
+        {/* METRICS SUMMARY DISPLAY STRIP */}
+        <div style={styles.summaryStrip}>
+          <div style={styles.badgeBlack}>
+            <span>Order Qty (Box):</span>
+            <span style={{ color: '#facc15', fontWeight: 900 }}>{grandTotalQty.toFixed(2)}</span>
           </div>
-          <div style={styles.metaPairLast}>
-            <span style={styles.metaLabel}>Territory:</span>
-            <span style={styles.metaValue}>{selectedDistributor?.territory || '-'}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Card: Order Date & Order Number (2 rows matching left card height) */}
-      <div style={styles.headerColRight}>
-        <div style={styles.orderMetaRow}>
-          <div style={styles.orderMetaLabel}>Order Date:</div>
-          <div style={styles.orderMetaValue}>{todayDate}</div>
-        </div>
-        <div style={styles.orderMetaRowLast}>
-          <div style={styles.orderMetaLabel}>Order Number:</div>
-          <div style={styles.orderMetaValue}>
-            {sequenceLoading ? 'Loading sequence...' : orderNumber}
+          <div style={styles.badgeSlate}>
+            <span>Approx. Order Amount:</span>
+            <span style={{ color: '#34d399', fontWeight: 900 }}>
+              ₹ {grandTotalAmount.toLocaleString('en-IN', { minimumFractionDigits: 1 })}
+            </span>
           </div>
         </div>
-      </div>
-    </div>
-
-    {/* METRICS SUMMARY DISPLAY STRIP */}
-    <div style={styles.summaryStrip}>
-      <div style={styles.badgeBlack}>
-        <span>Order Qty (Box):</span>
-        <span style={{ color: '#facc15', fontWeight: 900 }}>{grandTotalQty.toFixed(2)}</span>
-      </div>
-      <div style={styles.badgeSlate}>
-        <span>Order Amount:</span>
-        <span style={{ color: '#34d399', fontWeight: 900 }}>
-          ₹ {grandTotalAmount.toLocaleString('en-IN', { minimumFractionDigits: 1 })}
-        </span>
-      </div>
-    </div>
 
         {/* PRIMARY INVENTORY ENTRY GRID */}
         <div style={styles.tableWrapper}>
@@ -682,7 +682,7 @@ const groupedProductsMatrix = useMemo(
                 <th style={{ padding: '4px 12px', width: '172px', textAlign: 'left', borderRight: '1px solid #d1d5db' }}>Secondary Category</th>
                 <th style={{ padding: '4px 12px', width: '352px', textAlign: 'left', borderRight: '1px solid #d1d5db' }}>Display Category</th>
                 <th style={{ padding: '4px 12px', width: '28px', textAlign: 'left', borderRight: '1px solid #d1d5db' }}>Standard Unit</th>
-                <th style={{ padding: '4px', width: '64px', borderRight: '1px solid #d1d5db' }}>MRP/PTD (₹)</th>
+                <th style={{ padding: '4px', width: '64px', borderRight: '1px solid #d1d5db' }}>MRP/PTD <br /> For S size (₹)</th>
                 {SIZES.map((s) => (
                   <th key={s} style={{ padding: '4px', width: '28px', backgroundColor: '#DDF3E4', borderRight: '1px solid #d1d5db' }}>
                     {s}
@@ -899,120 +899,130 @@ const groupedProductsMatrix = useMemo(
       )}
 
       {/* REVIEW MODAL */}
-      {isPreviewOpen && (
-        <div style={styles.modalOverlay}>
-          <div style={styles.modalContent}>
-            {/* Modal Header */}
-            <div style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center' }}>
-                <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>Order Review Blueprint</h3>
+      {isPreviewOpen && (() => {
+        // Keep only sizes that have > 0 quantity in at least one active order item
+        const visibleSizes = SIZES.filter((size) =>
+          activeOrderItems.some((product) => {
+            const qty = Number(quantities?.[product.sizeIdMap?.[size]] || 0);
+            return qty > 0;
+          })
+        );
+
+        return (
+          <div style={styles.modalOverlay}>
+            <div style={styles.modalContent}>
+              {/* Modal Header */}
+              <div style={{ backgroundColor: '#0f172a', color: '#ffffff', padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <h3 style={{ fontSize: '18px', fontWeight: 'bold', margin: 0 }}>Order Review Blueprint</h3>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewOpen(false)}
+                    disabled={isSaving}
+                    style={styles.closeBtn}
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
-              <div>
+
+              {/* Subheader with Qty and Amount summary */}
+              <div style={{ backgroundColor: '#1e293b', padding: '10px 16px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px' }}>
+                <span style={{ backgroundColor: '#334155', padding: '4px 10px', borderRadius: '4px', color: '#e2e8f0', fontSize: '14px' }}>
+                  Order Qty (Box): <strong style={{ color: '#ffffff' }}>{grandTotalQty.toFixed(2)}</strong>
+                </span>
+                <span style={{ backgroundColor: '#334155', padding: '4px 10px', borderRadius: '4px', color: '#e2e8f0', fontSize: '14px' }}>
+                  Approx. Order Amount: <strong style={{ color: '#10b981' }}>₹{Number(grandTotalAmount || 0).toFixed(2)}</strong>
+                </span>
+              </div>
+
+              {/* Modal Body with Horizontal and Vertical Scroll */}
+              <div style={{ padding: '16px', maxHeight: '60vh', overflowY: 'auto', overflowX: 'auto' }}>
+                {activeOrderItems.length === 0 ? (
+                  <div style={{ textAlign: 'center', padding: '48px 0', color: '#9ca3af' }}>Empty shopping matrix cart basket.</div>
+                ) : (
+                  <table style={{ width: '100%', minWidth: '850px', textAlign: 'left', borderCollapse: 'collapse', border: '1px solid #d1d5db', fontSize: '13px' }}>
+                    <thead style={{ fontSize: '16px' }}>
+                      <tr style={{ backgroundColor: '#f1f5f9', fontWeight: 'bold', textAlign: 'center' }}>
+                        <th style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>Sr.</th>
+                        <th style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '1px solid #d1d5db', minWidth: '160px', whiteSpace: 'nowrap' }}>Display Category</th>
+                        <th style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>Standard Unit</th>
+                        <th style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>MRP / PTD <br/> For S size (₹)</th>
+                        {visibleSizes.map((s) => (
+                          <th key={s} style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>{s}</th>
+                        ))}
+                        <th style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>Qty</th>
+                        <th style={{ textAlign: 'right', padding: '10px 12px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody style={{ fontSize: '16px' }}>
+                      {activeOrderItems.map((product, idx) => (
+                        <tr key={product.id} style={{ borderBottom: '1px solid #e5e7eb', textAlign: 'center' }}>
+                          <td style={{ padding: '10px 8px' }}>{idx + 1}</td>
+                          <td style={{ textAlign: 'left', padding: '10px 12px', fontWeight: 600 }}>{product.id}</td>
+                          <td style={{ textAlign: 'center', padding: '10px 12px', fontWeight: 600 }}>{product.std_unit}</td>
+                          <td style={{ padding: '10px 8px' }}>{product.mrp?.toFixed(0)}/{product.ptd?.toFixed(2)}</td>
+                          {visibleSizes.map((s) => (
+                            <td key={s} style={{ padding: '10px 8px' }}>{quantities[product.sizeIdMap?.[s]] || 0}</td>
+                          ))}
+                          <td style={{ fontWeight: 900, padding: '10px 8px' }}>{getRowTotalQty(product)}</td>
+                          <td style={{ textAlign: 'right', padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>₹{getRowAmount(product).toFixed(1)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div style={{ backgroundColor: '#f9fafb', padding: '12px 16px', borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                 <button
                   type="button"
                   onClick={() => setIsPreviewOpen(false)}
                   disabled={isSaving}
-                  style={styles.closeBtn}
+                  style={{
+                    backgroundColor: '#4b5563',
+                    color: '#ffffff',
+                    padding: '8px 16px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    cursor: isSaving ? 'not-allowed' : 'pointer',
+                    opacity: isSaving ? 0.6 : 1,
+                  }}
                 >
-                  ✕
+                  Back
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveOrder}
+                  disabled={isSaving}
+                  onMouseEnter={() => setIsHovered(true)}
+                  onMouseLeave={() => setIsHovered(false)}
+                  style={{
+                    backgroundColor: '#059669',
+                    color: '#ffffff',
+                    padding: '8px 16px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    ...styles?.btnSave,
+                    backgroundColor: isSaving
+                      ? '#9ca3af'
+                      : isHovered
+                        ? '#047857'
+                        : styles?.btnSave?.backgroundColor || '#059669',
+                    cursor: isSaving ? 'not-allowed' : 'pointer',
+                    opacity: isSaving ? 0.7 : 1,
+                  }}
+                >
+                  {isSaving ? 'Saving Order...' : 'Save Order'}
                 </button>
               </div>
             </div>
-
-            {/* Subheader with Qty and Amount summary */}
-            <div style={{ backgroundColor: '#1e293b', padding: '10px 16px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px' }}>
-              <span style={{ backgroundColor: '#334155', padding: '4px 10px', borderRadius: '4px', color: '#e2e8f0', fontSize: '14px' }}>
-                Order Qty (Box): <strong style={{ color: '#ffffff' }}>{grandTotalQty.toFixed(2)}</strong>
-              </span>
-              <span style={{ backgroundColor: '#334155', padding: '4px 10px', borderRadius: '4px', color: '#e2e8f0', fontSize: '14px' }}>
-                Order Amount: <strong style={{ color: '#10b981' }}>₹{Number(grandTotalAmount || 0).toFixed(2)}</strong>
-              </span>
-            </div>
-
-            {/* Modal Body with Horizontal and Vertical Scroll */}
-            <div style={{ padding: '16px', maxHeight: '60vh', overflowY: 'auto', overflowX: 'auto' }}>
-              {activeOrderItems.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '48px 0', color: '#9ca3af' }}>Empty shopping matrix cart basket.</div>
-              ) : (
-                <table style={{ width: '100%', minWidth: '850px', textAlign: 'left', borderCollapse: 'collapse', border: '1px solid #d1d5db', fontSize: '13px' }}>
-                  <thead style={{ fontSize: '16px' }}>
-                    <tr style={{ backgroundColor: '#f1f5f9', fontWeight: 'bold', textAlign: 'center' }}>
-                      <th style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>Sr.</th>
-                      <th style={{ textAlign: 'left', padding: '10px 12px', borderBottom: '1px solid #d1d5db', minWidth: '160px', whiteSpace: 'nowrap' }}>Display Category</th>
-                      <th style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>Standard Unit</th>
-                      <th style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>PTD (₹)</th>
-                      {SIZES.map((s) => (
-                        <th key={s} style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>{s}</th>
-                      ))}
-                      <th style={{ padding: '10px 8px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>Total</th>
-                      <th style={{ textAlign: 'right', padding: '10px 12px', borderBottom: '1px solid #d1d5db', whiteSpace: 'nowrap' }}>Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody style={{ fontSize: '16px' }}>
-                    {activeOrderItems.map((product, idx) => (
-                      <tr key={product.id} style={{ borderBottom: '1px solid #e5e7eb', textAlign: 'center' }}>
-                        <td style={{ padding: '10px 8px' }}>{idx + 1}</td>
-                        <td style={{ textAlign: 'left', padding: '10px 12px', fontWeight: 600 }}>{product.id}</td>
-                        <td style={{ textAlign: 'left', padding: '10px 12px', fontWeight: 600 }}>{product.std_unit}</td>
-                        <td style={{ padding: '10px 8px' }}>{product.ptd?.toFixed(2)}</td>
-                        {SIZES.map((s) => (
-                          <td key={s} style={{ padding: '10px 8px' }}>{quantities[product.sizeIdMap?.[s]] || 0}</td>
-                        ))}
-                        <td style={{ fontWeight: 900, padding: '10px 8px' }}>{getRowTotalQty(product)}</td>
-                        <td style={{ textAlign: 'right', padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>₹{getRowAmount(product).toFixed(1)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-
-            {/* Modal Footer */}
-            <div style={{ backgroundColor: '#f9fafb', padding: '12px 16px', borderTop: '1px solid #e5e7eb', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button
-                type="button"
-                onClick={() => setIsPreviewOpen(false)}
-                disabled={isSaving}
-                style={{
-                  backgroundColor: '#4b5563',
-                  color: '#ffffff',
-                  padding: '8px 16px',
-                  borderRadius: '4px',
-                  border: 'none',
-                  cursor: isSaving ? 'not-allowed' : 'pointer',
-                  opacity: isSaving ? 0.6 : 1,
-                }}
-              >
-                Back
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveOrder}
-                disabled={isSaving}
-                onMouseEnter={() => setIsHovered(true)}
-                onMouseLeave={() => setIsHovered(false)}
-                style={{
-                  backgroundColor: '#059669',
-                  color: '#ffffff',
-                  padding: '8px 16px',
-                  borderRadius: '4px',
-                  border: 'none',
-                  ...styles?.btnSave,
-                  backgroundColor: isSaving
-                    ? '#9ca3af'
-                    : isHovered
-                      ? '#047857'
-                      : styles?.btnSave?.backgroundColor || '#059669',
-                  cursor: isSaving ? 'not-allowed' : 'pointer',
-                  opacity: isSaving ? 0.7 : 1,
-                }}
-              >
-                {isSaving ? 'Saving Order...' : 'Save Order'}
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* FULL-SCREEN PROCESSING LOCK OVERLAY */}
       {isSaving && (
@@ -1071,31 +1081,31 @@ const groupedProductsMatrix = useMemo(
 
 const styles = {
   outerWrapper: {
-  display: 'flex',
-  flexDirection: 'column',
-  width: '100%',
-  minWidth: 0,
-  minHeight: 0,
-  backgroundColor: '#f3f4f6',
-  borderRadius: '8px',
-  padding: '10px',
-  boxSizing: 'border-box',
-},
-cardContainer: {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: '3px',
-  width: '100%',
-  height: 'calc(100vh - 5px)', // keeps action buttons visible inside the viewport
-  minHeight: '520px',
-  minWidth: 0,
-  backgroundColor: '#ffffff',
-  borderRadius: '8px',
-  padding: '1px',
-  border: '1px solid #e5e7eb',
-  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
-  boxSizing: 'border-box',
-},
+    display: 'flex',
+    flexDirection: 'column',
+    width: '100%',
+    minWidth: 0,
+    minHeight: 0,
+    backgroundColor: '#f3f4f6',
+    borderRadius: '8px',
+    padding: '10px',
+    boxSizing: 'border-box',
+  },
+  cardContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '3px',
+    width: '100%',
+    height: 'calc(100vh - 5px)', // keeps action buttons visible inside the viewport
+    minHeight: '520px',
+    minWidth: 0,
+    backgroundColor: '#ffffff',
+    borderRadius: '8px',
+    padding: '1px',
+    border: '1px solid #e5e7eb',
+    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.06)',
+    boxSizing: 'border-box',
+  },
   headerGrid: {
     display: 'grid',
     gridTemplateColumns: 'minmax(420px, 1.35fr) minmax(280px, 1fr)',
@@ -1190,7 +1200,7 @@ cardContainer: {
     marginTop: '8px'
   },
 
-   metaSingleRow: {
+  metaSingleRow: {
     display: 'grid',
     gridTemplateColumns: '1fr 1fr',
     alignItems: 'center',
